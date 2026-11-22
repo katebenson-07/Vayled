@@ -1427,3 +1427,122 @@ alter table studio_subscriptions enable row level security;
 drop policy if exists "Owner reads own subscription" on studio_subscriptions;
 create policy "Owner reads own subscription" on studio_subscriptions
   for select to authenticated using (studio_id = auth.uid());
+
+-- ============================================================================
+-- Quotes + contracts sent to brides (accept / decline)
+-- The stylist sends a snapshot of the quote + contract as it read at send
+-- time. The bride opens /quote/<token> (no login), reads it, and either
+-- accepts (types her name = signature) or declines (optional reason).
+-- Accepting also marks the booking's contract as signed.
+-- ============================================================================
+
+create table if not exists quotes (
+  id uuid primary key default gen_random_uuid(),
+  token uuid not null unique default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  booking_id uuid not null references bookings(id) on delete cascade,
+  status text not null default 'sent' check (status in ('sent', 'accepted', 'declined', 'withdrawn')),
+  snapshot jsonb not null,
+  message text,
+  sent_to text,
+  sent_at timestamptz not null default now(),
+  responded_at timestamptz,
+  signed_name text,
+  decline_reason text,
+  opened_at timestamptz,
+  notified_at timestamptz
+);
+
+create index if not exists quotes_booking_idx on quotes (booking_id);
+
+alter table quotes enable row level security;
+
+drop policy if exists "Studio manages own quotes" on quotes;
+create policy "Studio manages own quotes" on quotes
+  for all to authenticated
+  using (studio_id = auth.uid())
+  with check (studio_id = auth.uid());
+
+-- Public read by secret token. Also records the first open time.
+create or replace function public.get_quote(p_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_q quotes%rowtype;
+begin
+  select * into v_q from quotes where token = p_token;
+  if not found then
+    return null;
+  end if;
+  if v_q.opened_at is null then
+    update quotes set opened_at = now() where id = v_q.id;
+  end if;
+  return jsonb_build_object(
+    'status', v_q.status,
+    'snapshot', v_q.snapshot,
+    'message', v_q.message,
+    'sent_at', v_q.sent_at,
+    'responded_at', v_q.responded_at,
+    'signed_name', v_q.signed_name
+  );
+end;
+$$;
+
+grant execute on function public.get_quote(uuid) to anon, authenticated;
+
+-- Public accept / decline. One answer only; the stylist can send a new quote.
+create or replace function public.respond_quote(
+  p_token uuid,
+  p_action text,
+  p_name text,
+  p_reason text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_q quotes%rowtype;
+  v_name text := nullif(trim(coalesce(p_name, '')), '');
+begin
+  if p_action not in ('accept', 'decline') then
+    return jsonb_build_object('ok', false, 'error', 'Something went wrong. Please try again.');
+  end if;
+
+  select * into v_q from quotes where token = p_token for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'We could not find this quote.');
+  end if;
+  if v_q.status = 'withdrawn' then
+    return jsonb_build_object('ok', false, 'error', 'This quote was replaced or withdrawn. Please check your email for the latest one.');
+  end if;
+  if v_q.status <> 'sent' then
+    return jsonb_build_object('ok', false, 'error', 'This quote has already been answered.');
+  end if;
+
+  if p_action = 'accept' then
+    if v_name is null then
+      return jsonb_build_object('ok', false, 'error', 'Please type your full name to sign.');
+    end if;
+    update quotes
+      set status = 'accepted', responded_at = now(), signed_name = left(v_name, 120)
+      where id = v_q.id;
+    update bookings
+      set contract_signed = true, contract_signed_at = now(), contract_sent = true
+      where id = v_q.booking_id;
+  else
+    update quotes
+      set status = 'declined', responded_at = now(),
+          decline_reason = nullif(left(trim(coalesce(p_reason, '')), 1000), '')
+      where id = v_q.id;
+  end if;
+
+  return jsonb_build_object('ok', true, 'status', case when p_action = 'accept' then 'accepted' else 'declined' end);
+end;
+$$;
+
+grant execute on function public.respond_quote(uuid, text, text, text) to anon, authenticated;

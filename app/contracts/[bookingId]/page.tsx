@@ -15,8 +15,24 @@ import { buildMergeContext, applyTemplateWithMarkers } from "@/lib/merge";
 import { toRoman, parseLegacyBody } from "@/lib/contractSections";
 import { format, parseISO } from "date-fns";
 
+interface SentQuote {
+  id: string;
+  token: string;
+  status: "sent" | "accepted" | "declined" | "withdrawn";
+  sent_to: string | null;
+  sent_at: string;
+  responded_at: string | null;
+  signed_name: string | null;
+  decline_reason: string | null;
+}
+
 function ContractContent() {
   const { bookingId } = useParams<{ bookingId: string }>();
+  const [quote, setQuote] = useState<SentQuote | null>(null);
+  const [quoteEmail, setQuoteEmail] = useState("");
+  const [quoteNote, setQuoteNote] = useState("");
+  const [sendingQuote, setSendingQuote] = useState(false);
+  const [quoteMsg, setQuoteMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [client, setClient] = useState<Client | null>(null);
   const [template, setTemplate] = useState<ContractTemplate | null>(null);
@@ -92,6 +108,132 @@ function ContractContent() {
     const signed_at = new Date().toISOString();
     await supabase.from("bookings").update({ contract_signed: true, contract_signed_at: signed_at }).eq("id", booking.id);
     setBooking({ ...booking, contract_signed: true, contract_signed_at: signed_at });
+  }
+
+  async function loadQuote() {
+    const { data } = await supabase
+      .from("quotes")
+      .select("id, token, status, sent_to, sent_at, responded_at, signed_name, decline_reason")
+      .eq("booking_id", bookingId)
+      .order("sent_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setQuote((data as SentQuote | null) ?? null);
+  }
+
+  useEffect(() => {
+    loadQuote();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingId]);
+
+  useEffect(() => {
+    if (client?.email && !quoteEmail) setQuoteEmail(client.email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
+
+  async function sendQuote(sections: ContractSection[], context: Record<string, string>, balanceDue: number) {
+    if (!booking || !client) return;
+    const to = quoteEmail.trim();
+    if (!to) {
+      setQuoteMsg({ kind: "error", text: "Add the bride's email first." });
+      return;
+    }
+    if (sections.length === 0) {
+      setQuoteMsg({ kind: "error", text: "Set up your contract template first." });
+      return;
+    }
+    setSendingQuote(true);
+    setQuoteMsg(null);
+
+    const { data: userData } = await supabase.auth.getUser();
+    const uid = userData.user?.id;
+    if (!uid) {
+      setSendingQuote(false);
+      setQuoteMsg({ kind: "error", text: "Please sign in again." });
+      return;
+    }
+
+    // A new quote replaces any earlier one that's still waiting for an answer.
+    await supabase.from("quotes").update({ status: "withdrawn" }).eq("booking_id", booking.id).eq("status", "sent");
+
+    const snapshot = {
+      studio_name: studioName || "Your Studio",
+      bride_name: client.bride_name,
+      bride_email: client.email ?? null,
+      wedding_date: client.wedding_date ?? null,
+      venue: client.venue ?? null,
+      total: Number(booking.contract_total),
+      deposit: Number(booking.deposit_amount),
+      balance: balanceDue,
+      sections: sections.map((s) => ({ heading: s.heading, body: applyTemplateWithMarkers(s.body, context) })),
+    };
+
+    const { data: inserted, error: insertError } = await supabase
+      .from("quotes")
+      .insert({
+        studio_id: uid,
+        booking_id: booking.id,
+        snapshot,
+        message: quoteNote.trim() || null,
+        sent_to: to,
+      })
+      .select("token")
+      .single();
+
+    if (insertError || !inserted) {
+      setSendingQuote(false);
+      setQuoteMsg({ kind: "error", text: "Couldn't create the quote. Make sure the quotes SQL has been run." });
+      return;
+    }
+
+    const link = `${window.location.origin}/quote/${inserted.token}`;
+    const studio = studioName || "your stylist";
+    const body =
+      `Hi ${client.bride_name || "there"},\n\n` +
+      `${quoteNote.trim() ? quoteNote.trim() + "\n\n" : ""}` +
+      `Here is your quote and contract from ${studio}. You can read everything, then accept and sign or decline right from this link:\n\n` +
+      `${link}\n\n` +
+      `Just reply to this email if you have any questions.\n\n${studio}`;
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const res = await fetch("/api/send-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token ?? ""}` },
+      body: JSON.stringify({
+        to,
+        subject: `Your quote and contract from ${studio}`,
+        body,
+        replyTo: userData.user?.email ?? null,
+        fromName: studioName,
+        bookingId: booking.id,
+        templateName: "Quote + contract",
+      }),
+    });
+
+    await supabase.from("bookings").update({ contract_sent: true }).eq("id", booking.id);
+    setBooking({ ...booking, contract_sent: true });
+    setSendingQuote(false);
+    await loadQuote();
+
+    if (res.ok) {
+      setQuoteMsg({ kind: "ok", text: `Sent to ${to}. You'll get an email when she answers.` });
+    } else {
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch {
+        /* ignore */
+      }
+      setQuoteMsg({
+        kind: "error",
+        text: "The email couldn't be sent (email sending may not be set up yet), but the link was copied. Paste it in a text or email to her.",
+      });
+    }
+  }
+
+  async function copyQuoteLink() {
+    if (!quote) return;
+    await navigator.clipboard.writeText(`${window.location.origin}/quote/${quote.token}`);
+    setQuoteMsg({ kind: "ok", text: "Link copied." });
   }
 
   async function saveContractDetails() {
@@ -238,6 +380,77 @@ function ContractContent() {
           </button>
           {detailsSaved && <span className="text-sm text-gold">Saved — contract updated below.</span>}
         </div>
+      </section>
+
+      <section className="bg-white border border-charcoal/10 rounded-xl p-6 print:hidden">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+          <h2 className="font-serif text-lg">Send quote &amp; contract</h2>
+          {quote && (
+            <span
+              className={`text-xs px-2.5 py-1 rounded-full border ${
+                quote.status === "accepted"
+                  ? "border-green-700/30 text-green-800 bg-green-50"
+                  : quote.status === "declined"
+                  ? "border-red-700/30 text-red-800 bg-red-50"
+                  : "border-charcoal/20 text-charcoal/70"
+              }`}
+            >
+              {quote.status === "sent"
+                ? `Sent ${format(parseISO(quote.sent_at), "MMM d")} · waiting for answer`
+                : quote.status === "accepted"
+                ? `Accepted${quote.signed_name ? ` by ${quote.signed_name}` : ""}`
+                : quote.status === "declined"
+                ? "Declined"
+                : "Replaced"}
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-charcoal/60 mb-4">
+          Emails {client?.bride_name || "the bride"} a private link to read the quote and contract, then accept &amp; sign or
+          decline. You get an email either way, and accepting marks the contract signed.
+        </p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <label className="text-sm">
+            <span className="block text-charcoal/60 mb-1">Bride&apos;s email</span>
+            <input
+              type="email"
+              value={quoteEmail}
+              onChange={(e) => setQuoteEmail(e.target.value)}
+              placeholder="bride@email.com"
+              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-charcoal/60 mb-1">Personal note (optional)</span>
+            <input
+              type="text"
+              value={quoteNote}
+              onChange={(e) => setQuoteNote(e.target.value)}
+              placeholder="So excited to be part of your day!"
+              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+            />
+          </label>
+        </div>
+        <div className="flex items-center flex-wrap gap-3 mt-4">
+          <button
+            onClick={() => sendQuote(sections, context, balanceDue)}
+            disabled={sendingQuote}
+            className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm disabled:opacity-50 hover:bg-charcoal/90"
+          >
+            {sendingQuote ? "Sending..." : quote?.status === "sent" ? "Send a new quote" : "Send quote & contract"}
+          </button>
+          {quote && quote.status !== "withdrawn" && (
+            <button onClick={copyQuoteLink} className="border border-charcoal/20 rounded-md px-4 py-2 text-sm">
+              Copy bride&apos;s link
+            </button>
+          )}
+          {quoteMsg && (
+            <span className={`text-sm ${quoteMsg.kind === "ok" ? "text-gold" : "text-red-700"}`}>{quoteMsg.text}</span>
+          )}
+        </div>
+        {quote?.status === "declined" && quote.decline_reason && (
+          <p className="text-sm text-charcoal/70 mt-4">Her note: &ldquo;{quote.decline_reason}&rdquo;</p>
+        )}
       </section>
 
       <section className="bg-white border border-charcoal/10 rounded-xl p-8 md:p-12">
