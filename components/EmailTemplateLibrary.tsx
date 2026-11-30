@@ -50,6 +50,32 @@ export default function EmailTemplateLibrary() {
     setForm({ name: "", subject: "", body: "" });
   }
 
+  // Replaces the recommended templates (matched by name) with the latest wording
+  // and adds any new ones. Templates you wrote yourself are left alone.
+  async function loadRecommended() {
+    if (
+      !window.confirm(
+        "Update to Vayled's latest recommended templates? Templates with the same names will be replaced with the new wording, and any new ones added. Templates you created yourself are kept."
+      )
+    )
+      return;
+    const { data: userData } = await supabase.auth.getUser();
+    const studio_id = userData.user?.id;
+    const next = [...templates];
+    for (const d of DEFAULT_TEMPLATES) {
+      const existing = next.find((t) => t.name === d.name);
+      if (existing) {
+        await supabase.from("email_templates").update({ subject: d.subject, body: d.body }).eq("id", existing.id);
+        existing.subject = d.subject;
+        existing.body = d.body;
+      } else {
+        const { data } = await supabase.from("email_templates").insert({ ...d, studio_id }).select().single();
+        if (data) next.push(data as EmailTemplate);
+      }
+    }
+    setTemplates([...next]);
+  }
+
   async function removeTemplate(id: string) {
     await supabase.from("email_templates").delete().eq("id", id);
     setTemplates(templates.filter((t) => t.id !== id));
@@ -61,9 +87,14 @@ export default function EmailTemplateLibrary() {
     <div>
       <div className="flex items-center justify-between mb-1">
         <h2 className="font-serif text-lg">Email templates</h2>
-        <button onClick={() => startEdit(null)} className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm hover:bg-charcoal/90">
-          New template
-        </button>
+        <div className="flex gap-2">
+          <button onClick={loadRecommended} className="border border-charcoal/20 rounded-md px-4 py-2 text-sm">
+            Load recommended
+          </button>
+          <button onClick={() => startEdit(null)} className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm hover:bg-charcoal/90">
+            New template
+          </button>
+        </div>
       </div>
       <p className="text-charcoal/60 text-xs mb-4">{MERGE_FIELD_HELP}</p>
 

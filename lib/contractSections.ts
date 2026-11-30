@@ -34,6 +34,150 @@ export function toRoman(num: number): string {
  */
 export const DEFAULT_SECTIONS: Omit<ContractSection, "id">[] = [
   {
+    heading: "Parties & Event",
+    body: `This Agreement is made on {{today}} between {{studio_name}} (the "Stylist") and {{bride_name}} (the "Client") for hair and makeup services for the wedding taking place on {{wedding_date}} at {{venue}} (the "Event").
+
+Contact for the Client: {{contact_email}}, {{contact_phone}}`,
+  },
+  {
+    heading: "Services",
+    body: `The Stylist will provide professional bridal hair and makeup services for the Client and for the members of the wedding party listed on the quote and invoice. The services, number of people, and prices are those shown on the quote or invoice attached to or issued with this Agreement.
+
+- Bridal services: Hair and makeup application for the Client on the wedding day, including consultation, preparation, styling, and finishing touches.
+- Wedding party services: Hair and/or makeup for bridesmaids, mothers, and other guests, as listed on the quote.
+- Touch-ups: The Stylist may provide a touch-up kit or brief touch-ups, as agreed in writing.
+- Additional services: Any service or person not on the quote must be agreed in writing and may be subject to availability and an added charge.`,
+  },
+  {
+    heading: "Preview Session",
+    body: `Preview: A preview session is where the Client and the Stylist plan and test the wedding day look. It is scheduled at a time agreed by both parties, ideally at least four weeks before the Event.
+
+Preparation: The Client should arrive with clean, dry hair, a moisturized face, inspiration photos, a photo of the dress, and any veil or accessories planned for the wedding day.
+
+Changes: Look changes requested after the preview are accepted where time and products allow. Substantial changes made on the wedding day may affect the timeline.`,
+  },
+  {
+    heading: "Wedding Party & Head Count",
+    body: `Final head count: The Client will confirm the final list of people and services at least 30 days before the Event.
+
+Additions: Additions after that date depend on the Stylist's availability and may include an added fee, and may require additional stylists.
+
+Reductions: Removing people or services after the contract is signed does not reduce the contract total unless the Stylist agrees in writing, because time was reserved for them.
+
+Individual payment: Unless agreed otherwise, the Client is responsible for payment for the entire wedding party.`,
+  },
+  {
+    heading: "Schedule & Timeline",
+    body: `Timeline: The Stylist and the Client will agree on a timeline for the wedding morning. The Stylist will arrange the order and timing of services so the entire party is ready at the agreed "ready by" time.
+
+Punctuality: The Stylist and team will arrive on time at the agreed location. Everyone receiving services must be present, prepared, and ready to begin at their scheduled time.
+
+Time allowances: Services take a set amount of time per person. If people arrive late, or the schedule is shortened, the Stylist will do their best to complete services but may need to simplify styles to stay on schedule.`,
+  },
+  {
+    heading: "Location, Travel & Access",
+    body: `Location: The Client will give the full address of the getting-ready location, including the room or suite, parking, and any access instructions, at least 30 days before the Event.
+
+Workspace: The Client will provide a clean, well-lit area with access to a power outlet, a mirror, and enough seating, near natural light where possible.
+
+Travel: Travel, parking, and lodging costs, where applicable, will be quoted in writing and added to the contract total. Early-morning starts may include an added fee.`,
+  },
+  {
+    heading: "Payment",
+    body: `In consideration of the services provided by the Stylist for {{bride_name}}'s wedding on {{wedding_date}} at {{venue}}, the Client agrees to the following payment terms:
+
+- Contract total: {{contract_total}}
+- Booking Deposit: {{deposit_amount}}, due upon signing this contract.
+- Remaining Balance: {{balance_due}}, due at least 7 days before the event.
+
+The Event date is reserved only once this contract is signed and the deposit is received. Payments are accepted by the methods listed on the invoice. If the remaining balance is not received by the due date, the Stylist may treat the booking as cancelled under the Cancellation section.`,
+  },
+  {
+    heading: "Cancellation",
+    body: `By the Client:
+- The booking deposit is non-refundable, as it reserves the Stylist's time and turns away other bookings.
+- Cancellation more than 30 days before the Event: the deposit is forfeited and no further payment is due.
+- Cancellation 30 days or fewer before the Event: the full contract total is due.
+- Cancellations must be made in writing.
+
+By the Stylist:
+- {{studio_name}} may cancel the Agreement only for unforeseen circumstances such as illness or emergency. In that case, all payments made will be refunded in full, and the Stylist will make reasonable efforts to refer the Client to a qualified replacement.`,
+  },
+  {
+    heading: "Postponement & Date Changes",
+    body: `If the Client changes the Event date, the Client must tell the Stylist in writing as soon as possible.
+
+- The deposit may be applied once to a new date within 12 months, if the Stylist is available on that date.
+- If the Stylist is not available on the new date, the Client may choose another date, or cancel under the Cancellation section.
+- A change of date does not waive the payment terms; a new balance due date will be set from the new Event date.`,
+  },
+  {
+    heading: "Refund Policy",
+    body: `- If {{studio_name}} cannot provide the services because of illness, emergency, or other unforeseen circumstances, all payments made by the Client will be refunded.
+- If the Client cancels, no refunds are provided except as stated in the Cancellation section.
+- Payments for services already performed, such as the preview, are non-refundable.`,
+  },
+  {
+    heading: "Stylist Illness & Substitutes",
+    body: `If the lead Stylist cannot attend because of illness or emergency, {{studio_name}} will make reasonable efforts to provide a qualified replacement of similar skill. If a replacement cannot be found, the Stylist will refund all payments as stated in the Refund Policy. The Stylist is not responsible for other costs the Client may have incurred.`,
+  },
+  {
+    heading: "Client Responsibilities",
+    body: `Communication: The Client will communicate preferences and any changes clearly and promptly, and will respond to requests for information in a timely way.
+
+Preparation: Everyone receiving hair services should arrive with clean, dry hair without product. Everyone receiving makeup should arrive with a clean, moisturized face. People should wear a button-up or zip-front top.
+
+Party coordination: The Client is responsible for making sure the wedding party knows their scheduled times and is ready.
+
+Decisions: The final look is subject to the Client's approval on the wedding day. Any adjustments should be requested promptly.`,
+  },
+  {
+    heading: "Health, Allergies & Safety",
+    body: `Disclosure: The Client will tell the Stylist about any allergies, skin conditions, sensitivities, medications, or scalp conditions for the Client and the wedding party before the preview. A patch test is available upon request.
+
+Illness: The Stylist may decline or reschedule services for anyone who is visibly ill, has an infection, or has a contagious condition, to protect everyone's health.
+
+Sanitation: The Stylist and team will use clean and sanitized tools and brushes, and follow professional sanitation standards.`,
+  },
+  {
+    heading: "Delays & Late Arrival",
+    body: `If the Client or wedding party members are late, or the schedule changes on the day, the Stylist will do their best to complete all services but may need to shorten or simplify services to avoid affecting later appointments. No refund is given for services shortened due to lateness. If the delay is significant, additional time may be charged at the Stylist's hourly rate.`,
+  },
+  {
+    heading: "Photography Release",
+    body: `The Client agrees that the Stylist may use photographs of the completed hair and makeup for promotional purposes, including the Stylist's portfolio, website, and social media, unless declined below.
+
+- [ ] I do not consent to the use of my wedding photos for the Stylist's promotional purposes.`,
+  },
+  {
+    heading: "Limitation of Liability",
+    body: `The Stylist uses professional, high-quality products. The Stylist is not responsible for allergic or adverse reactions that were not disclosed beforehand, or for results affected by the Client's hair condition, prior treatments, weather, or humidity. To the extent allowed by law, the Stylist's total liability under this Agreement will not exceed the amount paid by the Client.`,
+  },
+  {
+    heading: "Force Majeure",
+    body: `Neither party is responsible for failure to perform because of events beyond their reasonable control, including severe weather, natural disasters, government orders, venue closures, public health restrictions, or travel disruptions. The parties will work in good faith to reschedule or adjust the services. If the services cannot be provided, the Stylist will refund payments for services not performed, minus any non-recoverable costs already incurred.`,
+  },
+  {
+    heading: "Amendments & Governing Law",
+    body: `Amendments: Any change to this Agreement must be made in writing and agreed to by both parties.
+
+Governing law: This Agreement is governed by the laws of the state in which {{studio_name}} is located.`,
+  },
+  {
+    heading: "Entire Agreement",
+    body: `This Agreement, including the attached quote and invoice, is the entire understanding between {{studio_name}} (the "Stylist") and {{bride_name}} (the "Client") regarding the hair and makeup services for the wedding event scheduled on {{wedding_date}}. It replaces any earlier discussions or agreements, whether oral or written.
+
+If any part of this Agreement is found to be invalid or unenforceable, the rest remains in full force.
+
+Both parties had the opportunity to seek independent legal advice before signing, and enter this Agreement freely.
+
+The parties consent to the use of electronic communication and electronic signatures, including a typed name, which are valid and binding.`,
+  },
+];
+
+// The original single-service (hair only) starter, kept so nothing referencing it breaks.
+export const LEGACY_HAIR_SECTIONS: Omit<ContractSection, "id">[] = [
+  {
     heading: "Hair Services",
     body: `The Hair stylist, {{studio_name}}, will provide hair services for the Client and bridal party members as outlined below:
 

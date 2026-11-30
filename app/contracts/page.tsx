@@ -125,6 +125,21 @@ function ContractsContent() {
           </p>
         </div>
         <div className="flex gap-2">
+          <button
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Replace your current contract sections with Vayled's recommended hair & makeup contract? Your current wording will be replaced (nothing is saved until you click Save)."
+                )
+              ) {
+                setSections(freshDefaultSections());
+                setMigrated(false);
+              }
+            }}
+            className="border border-charcoal/20 rounded-md px-4 py-2 text-sm"
+          >
+            Load recommended contract
+          </button>
           <button onClick={() => setShowPreview((v) => !v)} className="border border-charcoal/20 rounded-md px-4 py-2 text-sm">
             {showPreview ? "Hide preview" : "Show preview"}
           </button>

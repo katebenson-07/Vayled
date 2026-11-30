@@ -209,6 +209,39 @@ function CalendarContent() {
     return events;
   }
 
+  // For the day panel: every active stylist, marked as booked (wedding, preview
+  // or rehearsal that day), on time off, or free to take a new job.
+  type DayStatus = { stylist: Stylist; index: number; state: "available" | "booked" | "off"; detail: string[] };
+
+  function availabilityForDay(day: Date): DayStatus[] {
+    const key = format(day, "yyyy-MM-dd");
+    return stylists.map((stylist, index) => {
+      const detail: string[] = [];
+
+      for (const b of bookings) {
+        if (b.clients?.wedding_date !== key) continue;
+        if (!assignments.some((a) => a.booking_id === b.id && a.stylist_id === stylist.id)) continue;
+        detail.push(`Wedding: ${b.clients?.bride_name ?? "Client"}`);
+      }
+      const sessionRows = [
+        ...trialSessions.map((t) => ({ date: t.session_date, bookingId: t.booking_id, label: "Preview" })),
+        ...rehearsalSessions.map((r) => ({ date: r.session_date, bookingId: r.booking_id, label: "Rehearsal" })),
+      ];
+      for (const s of sessionRows) {
+        if (s.date !== key) continue;
+        if (!assignments.some((a) => a.booking_id === s.bookingId && a.stylist_id === stylist.id)) continue;
+        const b = bookings.find((x) => x.id === s.bookingId);
+        detail.push(`${s.label}: ${b?.clients?.bride_name ?? "Client"}`);
+      }
+      if (detail.length > 0) return { stylist, index, state: "booked", detail };
+
+      const off = timeOff.some((t) => t.stylist_id === stylist.id && t.start_date <= key && key <= t.end_date);
+      if (off) return { stylist, index, state: "off", detail: ["Time off"] };
+
+      return { stylist, index, state: "available", detail: [] };
+    });
+  }
+
   if (loading) return <p className="text-charcoal/60">Loading...</p>;
 
   return (
@@ -510,6 +543,43 @@ function CalendarContent() {
                   ))}
                 </div>
               )}
+
+              <div className="border-t border-charcoal/10 pt-4">
+                <p className="text-xs uppercase tracking-wide text-charcoal/50 mb-3">Who&apos;s available</p>
+                {stylists.length === 0 ? (
+                  <p className="text-sm text-charcoal/50">Add stylists to see availability.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {[...availabilityForDay(selectedDay)]
+                      .sort((a, b) => (a.state === "available" ? 0 : 1) - (b.state === "available" ? 0 : 1))
+                      .map(({ stylist, index, state, detail }) => (
+                        <div key={stylist.id} className="flex items-center justify-between gap-3 text-sm">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-medium shrink-0"
+                              style={{ backgroundColor: `${colorForStylist(index)}26`, color: colorForStylist(index) }}
+                            >
+                              {initials(stylist.name)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate">{stylist.name}</p>
+                              {detail.length > 0 && (
+                                <p className="text-xs text-charcoal/50 truncate">{detail.join(" · ")}</p>
+                              )}
+                            </div>
+                          </div>
+                          <span
+                            className={`text-xs whitespace-nowrap ${
+                              state === "available" ? "text-green-700" : state === "off" ? "text-charcoal/50" : "text-amber-700"
+                            }`}
+                          >
+                            {state === "available" ? "● Available" : state === "off" ? "● Time off" : "● Booked"}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
