@@ -21,7 +21,7 @@ import {
 } from "@/lib/types";
 import { computeTimeline, computeTimelineFromStart } from "@/lib/timeline";
 import { isNativeApp, pickPhoto, shareLink } from "@/lib/native";
-import { format, differenceInCalendarDays, parseISO, subDays } from "date-fns";
+import { format, differenceInCalendarDays, parseISO, subDays, subMonths } from "date-fns";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -652,6 +652,8 @@ function BookingDetail() {
     label: string;
     done: boolean;
     note?: string;
+    /** Shown beside the action button, e.g. the date to act by. */
+    hint?: string;
     action?: { label: string; href?: string; onClick?: () => void };
   }[] = [
     {
@@ -679,6 +681,11 @@ function BookingDetail() {
       label: "Preview session",
       done: !!trial?.completed,
       note: trial?.session_date ? `Scheduled ${format(parseISO(trial.session_date), "MMM d")}` : undefined,
+      // Six months before the wedding: the date to send the scheduling link.
+      hint:
+        !trial?.completed && !trial?.session_date && client?.wedding_date
+          ? `Send by ${format(subMonths(parseISO(client.wedding_date), 6), "MMM d, yyyy")}`
+          : undefined,
       action: trial?.completed ? undefined : { label: trial?.session_date ? "Open" : "Schedule", href: `/trials/${id}` },
     },
     ...(booking.status === "booked" || booking.status === "completed"
@@ -929,6 +936,9 @@ function BookingDetail() {
                     {step.note && <p className="text-xs text-charcoal/50">{step.note}</p>}
                   </div>
                 </div>
+                {step.hint && (
+                  <span className="ml-auto text-xs text-wine whitespace-nowrap shrink-0">{step.hint}</span>
+                )}
                 {step.action &&
                   (step.action.href ? (
                     <Link
