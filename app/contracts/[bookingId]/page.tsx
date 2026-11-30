@@ -10,7 +10,17 @@ import ContractLetterhead from "@/components/ContractLetterhead";
 import ContractSignatureBlock from "@/components/ContractSignatureBlock";
 import ContractFooter from "@/components/ContractFooter";
 import { supabase } from "@/lib/supabaseClient";
-import { Booking, Client, ContractClause, ContractSection, ContractTemplate, Payment } from "@/lib/types";
+import {
+  Booking,
+  Client,
+  ContractClause,
+  ContractSection,
+  ContractTemplate,
+  InvoiceLineItem,
+  Payment,
+  ServiceCatalogItem,
+} from "@/lib/types";
+import { lineItemsSubtotal, round2 } from "@/lib/invoice";
 import { buildMergeContext, applyTemplateWithMarkers } from "@/lib/merge";
 import { toRoman, parseLegacyBody } from "@/lib/contractSections";
 import { brandedEmail, emailButton, emailParagraph, emailRows, emailSectionTitle } from "@/lib/emailHtml";
@@ -29,6 +39,11 @@ interface SentQuote {
 
 function ContractContent() {
   const { bookingId } = useParams<{ bookingId: string }>();
+  const [items, setItems] = useState<InvoiceLineItem[]>([]);
+  const [catalog, setCatalog] = useState<ServiceCatalogItem[]>([]);
+  const [defaultDepositPercent, setDefaultDepositPercent] = useState(25);
+  const [savingItems, setSavingItems] = useState(false);
+  const [itemsSaved, setItemsSaved] = useState(false);
   const [quote, setQuote] = useState<SentQuote | null>(null);
   const [quoteEmail, setQuoteEmail] = useState("");
   const [quoteNote, setQuoteNote] = useState("");
@@ -71,10 +86,17 @@ function ContractContent() {
     if (userData.user) {
       const { data: profileData } = await supabase
         .from("studio_settings")
-        .select("studio_name")
+        .select("studio_name, default_deposit_percent")
         .eq("studio_id", userData.user.id)
         .maybeSingle();
       setStudioName(profileData?.studio_name ?? null);
+      if (profileData?.default_deposit_percent != null) setDefaultDepositPercent(Number(profileData.default_deposit_percent));
+      const { data: catalogData } = await supabase
+        .from("service_catalog")
+        .select("*")
+        .eq("studio_id", userData.user.id)
+        .order("order_index");
+      setCatalog((catalogData as ServiceCatalogItem[]) ?? []);
     }
     setLoading(false);
   }
@@ -93,6 +115,7 @@ function ContractContent() {
       setVenueInput(client.venue ?? "");
     }
     if (booking) {
+      setItems(booking.invoice_line_items ?? []);
       setContractTotalInput(booking.contract_total != null ? String(booking.contract_total) : "");
       setDepositInput(booking.deposit_amount != null ? String(booking.deposit_amount) : "");
     }
@@ -283,6 +306,32 @@ function ContractContent() {
     setQuoteMsg({ kind: "ok", text: "Link copied." });
   }
 
+  function updateItem(id: string, patch: Partial<InvoiceLineItem>) {
+    setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+  }
+
+  // Saves the services onto the booking, the same place the invoice reads them
+  // from, so the quote, contract, and invoice always show the same prices.
+  async function saveServices() {
+    if (!booking) return;
+    setSavingItems(true);
+    const subtotal = lineItemsSubtotal(items);
+    const settings = booking.invoice_settings;
+    const percentDeposit = (settings?.deposit_type ?? "percent") === "percent";
+    const pct = Number(settings?.deposit_percent ?? defaultDepositPercent);
+    const deposit = percentDeposit ? round2((subtotal * pct) / 100) : Number(booking.deposit_amount);
+    const { error } = await supabase
+      .from("bookings")
+      .update({ invoice_line_items: items, contract_total: subtotal, deposit_amount: deposit })
+      .eq("id", booking.id);
+    setSavingItems(false);
+    if (!error) {
+      setBooking({ ...booking, invoice_line_items: items, contract_total: subtotal, deposit_amount: deposit });
+      setItemsSaved(true);
+      setTimeout(() => setItemsSaved(false), 2500);
+    }
+  }
+
   async function saveContractDetails() {
     if (!client || !booking) return;
     setSavingDetails(true);
@@ -457,28 +506,95 @@ function ContractContent() {
           decline. You get an email either way, and accepting marks the contract signed.
         </p>
         <div className="bg-ivory border border-charcoal/10 rounded-lg p-4 mb-4 text-sm">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-charcoal/50 mb-2">Quote preview</p>
-          {(booking.invoice_line_items ?? []).length > 0 ? (
-            <ul className="divide-y divide-charcoal/10">
-              {(booking.invoice_line_items ?? []).map((i) => (
-                <li key={i.id} className="flex justify-between py-1.5">
-                  <span>
-                    {i.description}
-                    {Number(i.qty) !== 1 ? ` × ${i.qty}` : ""}
-                  </span>
-                  <span>${(Number(i.qty) * Number(i.rate)).toFixed(2)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-charcoal/60">No services added yet, so she&apos;ll only see the totals.</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-charcoal/50 mb-2">Services in this quote</p>
+          {items.length === 0 && (
+            <p className="text-charcoal/60 mb-2">No services yet. Add what {client?.bride_name || "the bride"} is booking below.</p>
           )}
-          <p className="mt-2 text-charcoal/70">
-            Total ${Number(booking.contract_total).toFixed(2)} · Deposit ${Number(booking.deposit_amount).toFixed(2)}
-            {" · "}
+          <div className="space-y-2">
+            {items.map((i) => (
+              <div key={i.id} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={i.description}
+                  onChange={(e) => updateItem(i.id, { description: e.target.value })}
+                  placeholder="Service"
+                  className="flex-1 min-w-[160px] border border-charcoal/20 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:border-charcoal/30"
+                />
+                <input
+                  type="number"
+                  min="1"
+                  value={i.qty}
+                  onChange={(e) => updateItem(i.id, { qty: Number(e.target.value) })}
+                  aria-label="Quantity"
+                  className="w-16 border border-charcoal/20 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:border-charcoal/30"
+                />
+                <span className="text-charcoal/40">×</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={i.rate}
+                  onChange={(e) => updateItem(i.id, { rate: Number(e.target.value) })}
+                  aria-label="Price"
+                  className="w-24 border border-charcoal/20 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:border-charcoal/30"
+                />
+                <span className="w-24 text-right">${(Number(i.qty) * Number(i.rate)).toFixed(2)}</span>
+                <button
+                  onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}
+                  aria-label="Remove service"
+                  className="text-charcoal/40 hover:text-red-600 px-1"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            {catalog.length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  const svc = catalog.find((c) => c.id === e.target.value);
+                  if (svc)
+                    setItems((list) => [
+                      ...list,
+                      { id: crypto.randomUUID(), description: svc.name, qty: 1, rate: Number(svc.default_rate), catalog_id: svc.id },
+                    ]);
+                }}
+                className="border border-charcoal/20 rounded-md px-2 py-1.5 bg-white"
+              >
+                <option value="">Add from your services…</option>
+                {catalog.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} (${Number(c.default_rate).toFixed(0)})
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              onClick={() =>
+                setItems((list) => [...list, { id: crypto.randomUUID(), description: "", qty: 1, rate: 0, catalog_id: null }])
+              }
+              className="border border-charcoal/20 rounded-md px-3 py-1.5 bg-white hover:bg-charcoal/5"
+            >
+              + Custom line
+            </button>
+            <button
+              onClick={saveServices}
+              disabled={savingItems}
+              className="bg-charcoal text-ivory rounded-md px-3 py-1.5 disabled:opacity-50 hover:bg-charcoal/90"
+            >
+              {savingItems ? "Saving..." : "Save services"}
+            </button>
+            {itemsSaved && <span className="text-gold">Saved</span>}
+          </div>
+          <p className="mt-3 text-charcoal/70">
+            Total ${lineItemsSubtotal(items).toFixed(2)} · Deposit ${Number(booking.deposit_amount).toFixed(2)}
+            {" · "}Same services and prices appear on the{" "}
             <Link href={`/invoices/${bookingId}`} className="text-gold hover:underline">
-              Edit services &amp; prices
+              invoice
             </Link>
+            .
           </p>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -506,7 +622,12 @@ function ContractContent() {
         <div className="flex items-center flex-wrap gap-3 mt-4">
           <button
             onClick={() => sendQuote(sections, context, balanceDue)}
-            disabled={sendingQuote}
+            disabled={sendingQuote || JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? [])}
+            title={
+              JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? [])
+                ? "Save your services first"
+                : undefined
+            }
             className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm disabled:opacity-50 hover:bg-charcoal/90"
           >
             {sendingQuote ? "Sending..." : quote?.status === "sent" ? "Send a new quote" : "Send quote & contract"}
@@ -520,6 +641,9 @@ function ContractContent() {
             <span className={`text-sm ${quoteMsg.kind === "ok" ? "text-gold" : "text-red-700"}`}>{quoteMsg.text}</span>
           )}
         </div>
+        {JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? []) && (
+          <p className="text-sm text-amber-700 mt-3">You have unsaved changes to the services. Click Save services, then send.</p>
+        )}
         {quote?.status === "declined" && quote.decline_reason && (
           <p className="text-sm text-charcoal/70 mt-4">Her note: &ldquo;{quote.decline_reason}&rdquo;</p>
         )}
