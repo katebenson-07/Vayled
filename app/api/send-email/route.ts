@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
     to?: string;
     subject?: string;
     body?: string;
+    html?: string;
     replyTo?: string | null;
     fromName?: string | null;
     bookingId?: string;
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { to, subject, body, replyTo, fromName, bookingId, templateName } = payload;
+  const { to, subject, body, html, replyTo, fromName, bookingId, templateName } = payload;
   if (!to || !subject || !body) {
     return NextResponse.json({ error: "Missing to/subject/body." }, { status: 400 });
   }
@@ -79,6 +80,7 @@ export async function POST(req: NextRequest) {
       reply_to: replyTo || undefined,
       subject,
       text: body,
+      html: html || undefined,
     }),
   });
 

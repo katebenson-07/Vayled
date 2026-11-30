@@ -4,6 +4,8 @@ export interface SendEmailArgs {
   to: string;
   subject: string;
   body: string;
+  /** Optional styled HTML version; `body` stays as the plain-text fallback. */
+  html?: string;
   /** Studio's own contact email, used as Reply-To so a bride's reply lands with the studio, not Vayled. */
   replyTo?: string | null;
   /** Studio name shown as the sender's display name. */

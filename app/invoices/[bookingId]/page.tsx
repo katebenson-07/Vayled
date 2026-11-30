@@ -26,6 +26,7 @@ import {
   seedLineItemsFromBooking,
 } from "@/lib/invoice";
 import { sendEmail, openMailto } from "@/lib/sendEmail";
+import { brandedEmail, emailParagraph, emailRows, emailSectionTitle } from "@/lib/emailHtml";
 import { format } from "date-fns";
 
 type ScheduleKey = "deposit" | "trial" | "rehearsal" | "balance";
@@ -351,9 +352,47 @@ function InvoiceContent() {
     const money = (n: number) => `$${n.toFixed(2)}`;
 
     const lines = items.map((i) => `  ${i.description}: ${i.qty} x ${money(Number(i.rate))} = ${money(round2(i.qty * Number(i.rate)))}`);
+    const dueText = (s: (typeof schedule)[number]) => {
+      if (s.paid) return "Paid";
+      const d = formatDueDate(s.rule, weddingDate);
+      return d === "No due date set" ? "" : `Due ${d}`;
+    };
     const schedLines = schedule
       .filter((s) => s.amount > 0)
-      .map((s) => `  ${s.label}: ${money(s.amount)}, due ${formatDueDate(s.rule, weddingDate)}${s.paid ? " (paid)" : ""}`);
+      .map((s) => `  ${s.label}: ${money(s.amount)}${dueText(s) ? `, ${dueText(s).toLowerCase()}` : ""}`);
+    const html = brandedEmail({
+      studioName,
+      heading: "Your Invoice",
+      bodyHtml:
+        emailParagraph(`Hi ${client?.bride_name || "there"},`) +
+        (sendNote.trim() ? emailParagraph(sendNote.trim()) : "") +
+        emailParagraph(`Here is your invoice from ${studioName}. A summary is below.`) +
+        emailSectionTitle("Services") +
+        emailRows(
+          items.map((i) => ({
+            label: i.description,
+            sub: i.qty !== 1 ? `${i.qty} x ${money(Number(i.rate))}` : undefined,
+            value: money(round2(i.qty * Number(i.rate))),
+          }))
+        ) +
+        emailSectionTitle("Summary") +
+        emailRows([
+          ...(tipAmount > 0 ? [{ label: "Tip", value: money(tipAmount) }] : []),
+          { label: "Total", value: money(total), strong: true },
+          { label: "Paid so far", value: money(collected) },
+          { label: "Balance due", value: money(outstanding), strong: true },
+        ]) +
+        (schedLines.length
+          ? emailSectionTitle("Payment schedule") +
+            emailRows(
+              schedule
+                .filter((s) => s.amount > 0)
+                .map((s) => ({ label: s.label, sub: dueText(s) || undefined, value: money(s.amount) }))
+            )
+          : "") +
+        `<div style="height:18px"></div>` +
+        emailParagraph(`Reply to this email with any questions.\n\n${studioName}`),
+    });
     const body =
       `Hi ${client?.bride_name || "there"},\n\n` +
       (sendNote.trim() ? `${sendNote.trim()}\n\n` : "") +
@@ -370,6 +409,7 @@ function InvoiceContent() {
       to,
       subject: `Your invoice from ${studioName}`,
       body,
+      html,
       replyTo: userData.user?.email ?? null,
       fromName: studio?.studio_name ?? null,
       bookingId,

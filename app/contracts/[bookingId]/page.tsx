@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client, ContractClause, ContractSection, ContractTemplate, Payment } from "@/lib/types";
 import { buildMergeContext, applyTemplateWithMarkers } from "@/lib/merge";
 import { toRoman, parseLegacyBody } from "@/lib/contractSections";
+import { brandedEmail, emailButton, emailParagraph, emailRows, emailSectionTitle } from "@/lib/emailHtml";
 import { format, parseISO } from "date-fns";
 
 interface SentQuote {
@@ -195,6 +196,26 @@ function ContractContent() {
       `${link}\n\n` +
       `Just reply to this email if you have any questions.\n\n${studio}`;
 
+    const money = (n: number) => `$${Number(n).toFixed(2)}`;
+    const html = brandedEmail({
+      studioName: studioName || "Your Stylist",
+      heading: "Your Quote & Contract",
+      bodyHtml:
+        emailParagraph(`Hi ${client.bride_name || "there"},`) +
+        (quoteNote.trim() ? emailParagraph(quoteNote.trim()) : "") +
+        emailParagraph(
+          `Here is your quote and contract from ${studio}. Read everything through, then accept and sign, or decline, right from the button below.`
+        ) +
+        emailSectionTitle("Your quote") +
+        emailRows([
+          { label: "Total", value: money(Number(booking.contract_total)), strong: true },
+          { label: "Deposit to reserve your date", value: money(Number(booking.deposit_amount)) },
+          { label: "Remaining balance", value: money(balanceDue) },
+        ]) +
+        emailButton("View quote & contract", link) +
+        emailParagraph(`Just reply to this email if you have any questions.\n\n${studio}`),
+    });
+
     const { data: sessionData } = await supabase.auth.getSession();
     const res = await fetch("/api/send-email", {
       method: "POST",
@@ -203,6 +224,7 @@ function ContractContent() {
         to,
         subject: `Your quote and contract from ${studio}`,
         body,
+        html,
         replyTo: userData.user?.email ?? null,
         fromName: studioName,
         bookingId: booking.id,
