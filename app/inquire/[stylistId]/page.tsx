@@ -104,25 +104,34 @@ export default function PublicInquiryPage() {
     });
     const notes = notesParts.join("\n\n");
 
-    const { data: client, error: clientError } = await supabase
-      .from("clients")
-      .insert({
-        stylist_id: stylistId,
-        bride_name: form.bride_name,
-        email: form.email || null,
-        phone: form.phone || null,
-        // Only an explicit tick counts as consent to appointment texts.
-        sms_consent: form.phone ? form.sms_consent : null,
-        sms_consent_at: form.phone && form.sms_consent ? new Date().toISOString() : null,
-        wedding_date: form.wedding_date || null,
-        venue: form.venue || null,
-        referral_source: form.referral_source || null,
-        notes: notes || null,
-      })
-      .select()
-      .single();
+    // The id is created here instead of read back from the insert: visitors
+    // aren't signed in, and the database (correctly) won't let them read rows,
+    // so asking for the new row back would fail even though the insert worked.
+    const clientId = crypto.randomUUID();
+    const baseClient = {
+      id: clientId,
+      stylist_id: stylistId,
+      bride_name: form.bride_name,
+      email: form.email || null,
+      phone: form.phone || null,
+      wedding_date: form.wedding_date || null,
+      venue: form.venue || null,
+      referral_source: form.referral_source || null,
+      notes: notes || null,
+    };
+    let { error: clientError } = await supabase.from("clients").insert({
+      ...baseClient,
+      // Only an explicit tick counts as consent to appointment texts.
+      sms_consent: form.phone ? form.sms_consent : null,
+      sms_consent_at: form.phone && form.sms_consent ? new Date().toISOString() : null,
+    });
+    if (clientError && /sms_consent/i.test(clientError.message)) {
+      // Text-consent columns not added to the database yet: save without them.
+      ({ error: clientError } = await supabase.from("clients").insert(baseClient));
+    }
 
-    if (clientError || !client) {
+    if (clientError) {
+      console.error("Inquiry submit failed:", clientError);
       setSubmitting(false);
       setError("Something went wrong submitting your inquiry. Please try again, or reach out directly.");
       return;
@@ -130,7 +139,7 @@ export default function PublicInquiryPage() {
 
     const { error: bookingError } = await supabase.from("bookings").insert({
       stylist_id: stylistId,
-      client_id: client.id,
+      client_id: clientId,
       status: "inquiry",
       contract_total: 0,
       deposit_amount: 0,
