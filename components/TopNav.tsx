@@ -35,12 +35,11 @@ const MAIN_ITEMS: (NavLink | NavGroup)[] = [
       { href: "/expenses", label: "Expenses" },
       { href: "/stylists", label: "Stylists" },
       { href: "/payroll", label: "Payroll" },
-      { href: "/inquiry-settings", label: "Settings" },
     ],
   },
+  { href: "/emails", label: "Emails" },
+  { href: "/inquiry-settings", label: "Settings" },
 ];
-
-const MORE_ITEMS = [{ href: "/emails", label: "Emails" }] as const;
 
 const isGroup = (i: NavLink | NavGroup): i is NavGroup => "children" in i;
 const matches = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
@@ -248,17 +247,6 @@ export default function TopNav() {
                 );
               })}
               <div className="mt-8">
-                {MORE_ITEMS.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`block py-2 text-sm tracking-wide ${
-                      pathname === item.href ? "text-ivory" : "text-ivory/65 hover:text-ivory"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
                 <button onClick={handleSignOut} className="block py-2 text-sm tracking-wide text-ivory/65 hover:text-ivory">
                   Sign out
                 </button>
