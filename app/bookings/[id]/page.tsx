@@ -33,16 +33,6 @@ function initials(name: string) {
 const NOTE_TAGS = ["General", "Hair texture", "Allergy", "Day-of note", "Preview"];
 const VENDOR_ROLES = ["Photographer", "Florist", "Planner", "Venue coordinator", "Videographer", "Other"];
 
-const PIPELINE_STEPS = [
-  "Inquiry received",
-  "Contract signed",
-  "Deposit paid",
-  "Preview done",
-  "Week of wedding",
-  "Wedding day",
-  "Balance & review",
-] as const;
-
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "notes", label: "Preview notes" },
@@ -87,7 +77,8 @@ function BookingDetail() {
   const [saveError, setSaveError] = useState(false);
   const [editingHeader, setEditingHeader] = useState(false);
   const [partySizeInput, setPartySizeInput] = useState("");
-  const [appointmentMenuOpen, setAppointmentMenuOpen] = useState(false);
+  const [quote, setQuote] = useState<{ status: string; signed_name: string | null } | null>(null);
+  const [invoiceSent, setInvoiceSent] = useState(false);
 
   async function loadAll() {
     const { data: bookingData } = await supabase.from("bookings").select("*").eq("id", id).single();
@@ -179,6 +170,24 @@ function BookingDetail() {
     } else {
       setConflicts([]);
     }
+
+    // For the "To do" checklist: latest quote status and whether an invoice was emailed.
+    const { data: quoteData } = await supabase
+      .from("quotes")
+      .select("status, signed_name")
+      .eq("booking_id", id)
+      .neq("status", "withdrawn")
+      .order("sent_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setQuote(quoteData ?? null);
+    const { data: sentData } = await supabase
+      .from("sent_emails")
+      .select("id")
+      .eq("booking_id", id)
+      .eq("template_name", "Invoice")
+      .limit(1);
+    setInvoiceSent((sentData ?? []).length > 0);
 
     setLoading(false);
   }
@@ -630,16 +639,63 @@ function BookingDetail() {
   const depositPayment = payments.find((p) => p.type === "deposit");
   const depositPaid = !!depositPayment || booking.deposit_paid;
 
-  const pipelineDone: Record<(typeof PIPELINE_STEPS)[number], boolean> = {
-    "Inquiry received": true,
-    "Contract signed": booking.contract_signed,
-    "Deposit paid": depositPaid,
-    "Preview done": !!trial?.completed,
-    "Week of wedding": daysToWedding !== null && daysToWedding <= 7 && daysToWedding >= 0,
-    "Wedding day": daysToWedding === 0,
-    "Balance & review": booking.status === "completed" && balanceDue <= 0,
-  };
-  const currentStepIndex = PIPELINE_STEPS.findIndex((step) => !pipelineDone[step]);
+  // "To do for this bride" checklist, worked out from what's already recorded.
+  const quoteNote =
+    quote?.status === "accepted"
+      ? `Accepted${quote.signed_name ? ` by ${quote.signed_name}` : ""}`
+      : quote?.status === "declined"
+      ? "Declined by bride"
+      : quote?.status === "sent"
+      ? "Sent, waiting for her answer"
+      : undefined;
+  const todoSteps: {
+    label: string;
+    done: boolean;
+    note?: string;
+    action?: { label: string; href?: string; onClick?: () => void };
+  }[] = [
+    {
+      label: "Send quote & contract",
+      done: !!quote || booking.contract_sent,
+      note: quoteNote,
+      action: { label: quote ? "View" : "Send quote", href: `/contracts/${id}` },
+    },
+    {
+      label: "Contract signed",
+      done: booking.contract_signed,
+      note: quote?.status === "declined" ? "She declined, follow up or send a new quote" : undefined,
+    },
+    {
+      label: "Send invoice",
+      done: invoiceSent,
+      action: { label: invoiceSent ? "Resend" : "Send invoice", href: `/invoices/${id}` },
+    },
+    {
+      label: "Deposit received",
+      done: depositPaid,
+      action: depositPaid ? undefined : { label: "Record payment", href: `/invoices/${id}` },
+    },
+    {
+      label: "Preview session",
+      done: !!trial?.completed,
+      note: trial?.session_date ? `Scheduled ${format(parseISO(trial.session_date), "MMM d")}` : undefined,
+      action: trial?.completed ? undefined : { label: trial?.session_date ? "Open" : "Schedule", href: `/trials/${id}` },
+    },
+    ...(booking.status === "booked" || booking.status === "completed"
+      ? [
+          {
+            label: "Share wedding-day timeline",
+            done: false,
+            action: { label: linkCopied ? "Link copied ✓" : "Copy link", onClick: copyPortalLink },
+          },
+        ]
+      : []),
+    {
+      label: "Balance paid",
+      done: Number(booking.contract_total) > 0 && balanceDue <= 0,
+      action: balanceDue > 0 ? { label: "Invoice", href: `/invoices/${id}` } : undefined,
+    },
+  ];
 
   const weddingMilestones = [
     {
@@ -814,82 +870,9 @@ function BookingDetail() {
             {tab.label}
           </button>
         ))}
-        <span className="h-4 border-l border-charcoal/20 shrink-0" aria-hidden="true" />
-        <Link href={`/emails?booking=${id}`} className="py-4 text-charcoal/55 hover:text-charcoal">
-          Message
-        </Link>
-        <Link href={`/contracts/${id}`} className="py-4 text-charcoal/55 hover:text-charcoal">
-          Contract{booking.contract_signed ? " ✓" : ""}
-        </Link>
-        <Link href={`/invoices/${id}`} className="py-4 text-charcoal/55 hover:text-charcoal">
-          Invoice
-        </Link>
-        {portalAvailable && (
-          <>
-            <a
-              href={`/portal/${id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-4 text-charcoal/55 hover:text-charcoal"
-            >
-              Bride portal
-            </a>
-            <button onClick={copyPortalLink} className="py-4 text-charcoal/55 hover:text-charcoal">
-              {linkCopied ? "Link copied ✓" : "Copy link"}
-            </button>
-          </>
-        )}
-        <div
-          className="relative"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node)) setAppointmentMenuOpen(false);
-          }}
-        >
-          <button
-            onClick={() => setAppointmentMenuOpen((o) => !o)}
-            className="py-4 text-charcoal/55 hover:text-charcoal"
-          >
-            Appointment ▾
-          </button>
-          {appointmentMenuOpen && (
-            <div className="absolute left-0 top-full mt-0 w-56 bg-white border border-charcoal/15 py-2 z-20 text-sm normal-case tracking-normal">
-              <Link
-                href={`/trials/${id}`}
-                className="block px-4 py-2.5 hover:bg-ivory"
-                onClick={() => setAppointmentMenuOpen(false)}
-              >
-                Preview session
-              </Link>
-              <Link
-                href={`/rehearsal/${id}`}
-                className="block px-4 py-2.5 hover:bg-ivory"
-                onClick={() => setAppointmentMenuOpen(false)}
-              >
-                Rehearsal hair &amp; makeup
-              </Link>
-            </div>
-          )}
-        </div>
       </nav>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-[11px] uppercase tracking-[0.16em]">
-          {PIPELINE_STEPS.map((step, i) => {
-            const done = pipelineDone[step];
-            const current = i === currentStepIndex;
-            return (
-              <span
-                key={step}
-                className={`flex items-center gap-2 ${
-                  current ? "text-wine border-b border-wine pb-1" : done ? "text-charcoal/70" : "text-charcoal/40"
-                }`}
-              >
-                <span aria-hidden="true">{done ? "✓" : "○"}</span>
-                {step}
-              </span>
-            );
-          })}
-        </div>
+      <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
         <div className="flex flex-wrap items-center gap-6 text-sm">
           <div className="flex items-center gap-3">
             <label className="text-charcoal/50 text-[11px] uppercase tracking-[0.2em]">Status</label>
@@ -918,6 +901,72 @@ function BookingDetail() {
           </div>
         </div>
       </div>
+
+      {activeTab === "overview" && (
+        <section className="bg-white border border-charcoal/10 rounded-xl p-5">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+            <h2 className="text-xs uppercase tracking-widest-lg text-charcoal/50">
+              To do for {client?.bride_name?.split(" ")[0] ?? "this bride"}
+            </h2>
+            <span className="text-xs text-charcoal/50">
+              {todoSteps.filter((s) => s.done).length} of {todoSteps.length} done
+            </span>
+          </div>
+          <ul className="divide-y divide-charcoal/10">
+            {todoSteps.map((step) => (
+              <li key={step.label} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div className="flex items-start gap-3 min-w-0">
+                  <span
+                    className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center text-[10px] shrink-0 ${
+                      step.done ? "bg-wine border-wine text-ivory" : "border-charcoal/30 text-transparent"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    ✓
+                  </span>
+                  <div className="min-w-0">
+                    <p className={step.done ? "text-charcoal/50 line-through" : "text-charcoal"}>{step.label}</p>
+                    {step.note && <p className="text-xs text-charcoal/50">{step.note}</p>}
+                  </div>
+                </div>
+                {step.action &&
+                  (step.action.href ? (
+                    <Link
+                      href={step.action.href}
+                      className={`text-xs whitespace-nowrap rounded-md px-3 py-1.5 shrink-0 ${
+                        step.done
+                          ? "border border-charcoal/20 text-charcoal/70 hover:bg-ivory"
+                          : "bg-charcoal text-ivory hover:bg-charcoal/90"
+                      }`}
+                    >
+                      {step.action.label}
+                    </Link>
+                  ) : (
+                    <button
+                      onClick={step.action.onClick}
+                      className="text-xs whitespace-nowrap rounded-md px-3 py-1.5 shrink-0 border border-charcoal/20 text-charcoal/70 hover:bg-ivory"
+                    >
+                      {step.action.label}
+                    </button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 pt-3 border-t border-charcoal/10 text-xs">
+            <Link href={`/emails?booking=${id}`} className="text-gold hover:underline">
+              Message bride
+            </Link>
+            <Link href={`/rehearsal/${id}`} className="text-gold hover:underline">
+              Rehearsal session
+            </Link>
+            {portalAvailable && (
+              <a href={`/portal/${id}`} target="_blank" rel="noopener noreferrer" className="text-gold hover:underline">
+                View bride portal
+              </a>
+            )}
+          </div>
+        </section>
+      )}
 
       {activeTab === "overview" && (
         <div className="grid lg:grid-cols-[1fr_340px] gap-5 items-start">
