@@ -166,6 +166,11 @@ function ContractContent() {
       total: Number(booking.contract_total),
       deposit: Number(booking.deposit_amount),
       balance: balanceDue,
+      items: (booking.invoice_line_items ?? []).map((i) => ({
+        description: i.description,
+        qty: Number(i.qty),
+        rate: Number(i.rate),
+      })),
       sections: sections.map((s) => ({ heading: s.heading, body: applyTemplateWithMarkers(s.body, context) })),
     };
 
@@ -192,11 +197,17 @@ function ContractContent() {
     const body =
       `Hi ${client.bride_name || "there"},\n\n` +
       `${quoteNote.trim() ? quoteNote.trim() + "\n\n" : ""}` +
-      `Here is your quote and contract from ${studio}. You can read everything, then accept and sign or decline right from this link:\n\n` +
-      `${link}\n\n` +
+      `Here is your quote and contract from ${studio}. Read everything, then accept and sign or decline:\n\n` +
+      `Accept: ${link}?action=accept\n` +
+      `Decline: ${link}?action=decline\n\n` +
       `Just reply to this email if you have any questions.\n\n${studio}`;
 
     const money = (n: number) => `$${Number(n).toFixed(2)}`;
+    const quoteItems = (booking.invoice_line_items ?? []).map((i) => ({
+      description: i.description,
+      qty: Number(i.qty),
+      rate: Number(i.rate),
+    }));
     const html = brandedEmail({
       studioName: studioName || "Your Stylist",
       heading: "Your Quote & Contract",
@@ -207,12 +218,26 @@ function ContractContent() {
           `Here is your quote and contract from ${studio}. Read everything through, then accept and sign, or decline, right from the button below.`
         ) +
         emailSectionTitle("Your quote") +
+        (quoteItems.length > 0
+          ? emailRows(
+              quoteItems.map((i) => ({
+                label: i.description,
+                sub: i.qty !== 1 ? `${i.qty} x ${money(i.rate)}` : undefined,
+                value: money(i.qty * i.rate),
+              }))
+            ) + `<div style="height:10px"></div>`
+          : "") +
         emailRows([
           { label: "Total", value: money(Number(booking.contract_total)), strong: true },
           { label: "Deposit to reserve your date", value: money(Number(booking.deposit_amount)) },
           { label: "Remaining balance", value: money(balanceDue) },
         ]) +
-        emailButton("View quote & contract", link) +
+        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 8px"><tr>
+<td style="background:#4D0E12;border-radius:4px"><a href="${link}?action=accept" style="display:inline-block;padding:14px 26px;color:#F8F9FA;font-family:Arial,Helvetica,sans-serif;font-size:14px;letter-spacing:1px;text-decoration:none">Accept quote</a></td>
+<td width="12"></td>
+<td style="border:1px solid #4D0E12;border-radius:4px"><a href="${link}?action=decline" style="display:inline-block;padding:13px 26px;color:#4D0E12;font-family:Arial,Helvetica,sans-serif;font-size:14px;letter-spacing:1px;text-decoration:none">Decline</a></td>
+</tr></table>` +
+        emailParagraph("You'll review the full contract and confirm before anything is final.") +
         emailParagraph(`Just reply to this email if you have any questions.\n\n${studio}`),
     });
 
@@ -431,6 +456,31 @@ function ContractContent() {
           Emails {client?.bride_name || "the bride"} a private link to read the quote and contract, then accept &amp; sign or
           decline. You get an email either way, and accepting marks the contract signed.
         </p>
+        <div className="bg-ivory border border-charcoal/10 rounded-lg p-4 mb-4 text-sm">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-charcoal/50 mb-2">Quote preview</p>
+          {(booking.invoice_line_items ?? []).length > 0 ? (
+            <ul className="divide-y divide-charcoal/10">
+              {(booking.invoice_line_items ?? []).map((i) => (
+                <li key={i.id} className="flex justify-between py-1.5">
+                  <span>
+                    {i.description}
+                    {Number(i.qty) !== 1 ? ` × ${i.qty}` : ""}
+                  </span>
+                  <span>${(Number(i.qty) * Number(i.rate)).toFixed(2)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-charcoal/60">No services added yet, so she&apos;ll only see the totals.</p>
+          )}
+          <p className="mt-2 text-charcoal/70">
+            Total ${Number(booking.contract_total).toFixed(2)} · Deposit ${Number(booking.deposit_amount).toFixed(2)}
+            {" · "}
+            <Link href={`/invoices/${bookingId}`} className="text-gold hover:underline">
+              Edit services &amp; prices
+            </Link>
+          </p>
+        </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <label className="text-sm">
             <span className="block text-charcoal/60 mb-1">Bride&apos;s email</span>

@@ -17,6 +17,7 @@ export interface QuoteSnapshot {
   total: number;
   deposit: number;
   balance: number;
+  items?: { description: string; qty: number; rate: number }[];
   sections: { heading: string; body: string }[];
 }
 
@@ -51,6 +52,13 @@ export default function QuotePage() {
       }
       setQuote(data as QuoteData);
       setState("ready");
+
+      // Arrived from the Accept / Decline button in the email: jump to her answer.
+      const action = new URLSearchParams(window.location.search).get("action");
+      if (action === "decline") setDeclining(true);
+      if (action === "accept" || action === "decline") {
+        setTimeout(() => document.getElementById("answer")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+      }
     })();
   }, [token]);
 
@@ -143,6 +151,19 @@ export default function QuotePage() {
 
         <section className="bg-white border border-charcoal/10 rounded-xl p-6">
           <h2 className="font-serif text-lg mb-4">Your quote</h2>
+          {s.items && s.items.length > 0 && (
+            <div className="divide-y divide-charcoal/10 text-sm mb-4 pb-2 border-b border-charcoal/20">
+              {s.items.map((it, i) => (
+                <div key={i} className="flex justify-between py-2">
+                  <span>
+                    {it.description}
+                    {it.qty !== 1 && <span className="text-charcoal/50"> × {it.qty}</span>}
+                  </span>
+                  <span>{money(it.qty * it.rate)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="divide-y divide-charcoal/10 text-sm">
             <div className="flex justify-between py-2">
               <span>Total</span>
@@ -177,7 +198,7 @@ export default function QuotePage() {
         </section>
 
         {quote.status === "sent" && (
-          <section className="bg-white border border-charcoal/10 rounded-xl p-6 space-y-5">
+          <section id="answer" className="bg-white border border-charcoal/10 rounded-xl p-6 space-y-5">
             <h2 className="font-serif text-lg">Your answer</h2>
 
             {!declining ? (
