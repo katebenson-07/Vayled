@@ -6,282 +6,261 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
-import { Booking, Client, EmailTemplate, SentEmail } from "@/lib/types";
-import { buildMergeContext, applyTemplate, MERGE_FIELD_HELP } from "@/lib/merge";
-import { DEFAULT_TEMPLATES } from "@/lib/emailTemplates";
+import { Booking, Client, EmailTemplate } from "@/lib/types";
+import { buildMergeContext, applyTemplate } from "@/lib/merge";
 import { sendEmail, openMailto } from "@/lib/sendEmail";
 import { format } from "date-fns";
 
+type BookingWithClient = Booking & { clients: Client | null };
+type SentRow = {
+  id: string;
+  booking_id: string | null;
+  template_name: string | null;
+  subject: string | null;
+  sent_at: string;
+  bookings: { clients: { bride_name: string } | null } | null;
+};
+
 function EmailsContent() {
   const searchParams = useSearchParams();
-  const bookingId = searchParams.get("booking");
+  const presetBooking = searchParams.get("booking");
 
+  const [tab, setTab] = useState<"compose" | "sent">("compose");
+  const [bookings, setBookings] = useState<BookingWithClient[]>([]);
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
-  const [tab, setTab] = useState<"send" | "library" | null>(null);
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [client, setClient] = useState<Client | null>(null);
-  const [sentLog, setSentLog] = useState<SentEmail[]>([]);
+  const [sent, setSent] = useState<SentRow[]>([]);
   const [studioName, setStudioName] = useState<string | null>(null);
   const [studioContactEmail, setStudioContactEmail] = useState<string | null>(null);
-  const [sendStatus, setSendStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [editing, setEditing] = useState<EmailTemplate | null>(null);
-  const [form, setForm] = useState({ name: "", subject: "", body: "" });
+  const [bookingId, setBookingId] = useState(presetBooking ?? "");
+  const [templateId, setTemplateId] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
-  async function refreshSentLog() {
-    if (!bookingId) return;
+  async function loadSent() {
     const { data } = await supabase
       .from("sent_emails")
-      .select("*")
-      .eq("booking_id", bookingId)
-      .order("sent_at", { ascending: false });
-    setSentLog((data as SentEmail[]) ?? []);
-  }
-
-  async function load() {
-    const { data: userData } = await supabase.auth.getUser();
-    const studio_id = userData.user?.id;
-
-    if (studio_id) {
-      const { data: profile } = await supabase
-        .from("studio_settings")
-        .select("studio_name, contact_email")
-        .eq("studio_id", studio_id)
-        .maybeSingle();
-      setStudioName(profile?.studio_name ?? null);
-      setStudioContactEmail(profile?.contact_email ?? null);
-    }
-
-    let { data: templateData } = await supabase.from("email_templates").select("*").order("created_at");
-    if (!templateData || templateData.length === 0) {
-      const { data: inserted } = await supabase
-        .from("email_templates")
-        .insert(DEFAULT_TEMPLATES.map((t) => ({ ...t, studio_id })))
-        .select();
-      templateData = inserted ?? [];
-    }
-    setTemplates((templateData as EmailTemplate[]) ?? []);
-
-    if (bookingId) {
-      const { data: bookingData } = await supabase.from("bookings").select("*").eq("id", bookingId).single();
-      setBooking(bookingData as Booking);
-      if (bookingData) {
-        const { data: clientData } = await supabase
-          .from("clients")
-          .select("*")
-          .eq("id", (bookingData as Booking).client_id)
-          .single();
-        setClient(clientData as Client);
-      }
-      const { data: sentData } = await supabase
-        .from("sent_emails")
-        .select("*")
-        .eq("booking_id", bookingId)
-        .order("sent_at", { ascending: false });
-      setSentLog((sentData as SentEmail[]) ?? []);
-    }
-
-    setLoading(false);
+      .select("id, booking_id, template_name, subject, sent_at, bookings(clients(bride_name))")
+      .order("sent_at", { ascending: false })
+      .limit(100);
+    setSent((data as unknown as SentRow[]) ?? []);
   }
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookingId]);
-
-  function startEdit(t: EmailTemplate | null) {
-    setEditing(t);
-    setForm(t ? { name: t.name, subject: t.subject, body: t.body } : { name: "", subject: "", body: "" });
-  }
-
-  async function saveTemplate() {
-    const { data: userData } = await supabase.auth.getUser();
-    const studio_id = userData.user?.id;
-    if (editing) {
-      await supabase.from("email_templates").update(form).eq("id", editing.id);
-      setTemplates(templates.map((t) => (t.id === editing.id ? { ...t, ...form } : t)));
-    } else {
-      const { data } = await supabase.from("email_templates").insert({ ...form, studio_id }).select().single();
-      if (data) setTemplates([...templates, data as EmailTemplate]);
+    async function load() {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData.user?.id;
+      if (uid) {
+        const { data: profile } = await supabase
+          .from("studio_settings")
+          .select("studio_name, contact_email")
+          .eq("studio_id", uid)
+          .maybeSingle();
+        setStudioName(profile?.studio_name ?? null);
+        setStudioContactEmail(profile?.contact_email ?? null);
+      }
+      const [{ data: bookingData }, { data: templateData }] = await Promise.all([
+        supabase.from("bookings").select("*, clients(*)").order("created_at", { ascending: false }),
+        supabase.from("email_templates").select("*").order("created_at"),
+      ]);
+      setBookings(((bookingData as unknown as BookingWithClient[]) ?? []).filter((b) => b.clients));
+      setTemplates((templateData as EmailTemplate[]) ?? []);
+      await loadSent();
+      setLoading(false);
     }
-    setEditing(null);
-    setForm({ name: "", subject: "", body: "" });
+    load();
+  }, []);
+
+  const selected = bookings.find((b) => b.id === bookingId) ?? null;
+  const client = selected?.clients ?? null;
+
+  // Fill subject/body from the chosen template, merged with this bride's details.
+  async function applyChoice(nextBookingId: string, nextTemplateId: string) {
+    const b = bookings.find((x) => x.id === nextBookingId);
+    const t = templates.find((x) => x.id === nextTemplateId);
+    if (!t) return;
+    if (b) {
+      const { data: pay } = await supabase.from("payments").select("amount").eq("booking_id", b.id);
+      const paid = (pay ?? []).reduce((sum, p: { amount: number }) => sum + Number(p.amount), 0);
+      const context = buildMergeContext(b.clients, b, Number(b.contract_total) - paid, studioName);
+      setSubject(applyTemplate(t.subject, context));
+      setBody(applyTemplate(t.body, context));
+    } else {
+      setSubject(t.subject);
+      setBody(t.body);
+    }
   }
 
-  async function removeTemplate(id: string) {
-    await supabase.from("email_templates").delete().eq("id", id);
-    setTemplates(templates.filter((t) => t.id !== id));
-  }
-
-  async function sendTemplate(t: EmailTemplate) {
-    if (!booking || !client) return;
-    const totalPaidRes = await supabase.from("payments").select("amount").eq("booking_id", booking.id);
-    const totalPaid = (totalPaidRes.data ?? []).reduce((sum, p: any) => sum + Number(p.amount), 0);
-    const balanceDue = Number(booking.contract_total) - totalPaid;
-    const context = buildMergeContext(client, booking, balanceDue, studioName);
-    const subject = applyTemplate(t.subject, context);
-    const body = applyTemplate(t.body, context);
-
-    setSendStatus(null);
+  async function send() {
+    if (!selected || !client) return;
+    if (!client.email) {
+      setStatus({ kind: "error", text: "This bride has no email on file." });
+      return;
+    }
+    if (!subject.trim() || !body.trim()) {
+      setStatus({ kind: "error", text: "Add a subject and a message." });
+      return;
+    }
+    setSending(true);
+    setStatus(null);
+    const templateName = templates.find((t) => t.id === templateId)?.name ?? "Custom message";
     const result = await sendEmail({
-      to: client.email ?? "",
+      to: client.email,
       subject,
       body,
       replyTo: studioContactEmail,
       fromName: studioName,
-      bookingId: booking.id,
-      templateName: t.name,
+      bookingId: selected.id,
+      templateName,
     });
-
     if (result.ok) {
-      setSendStatus(`Sent to ${client.email} ✓`);
-      await refreshSentLog();
-      return;
-    }
-
-    if (result.reason === "not_configured") {
-      openMailto(client.email ?? "", subject, body);
+      setStatus({ kind: "ok", text: `Sent to ${client.email}` });
+      setSubject("");
+      setBody("");
+      setTemplateId("");
+    } else if (result.reason === "not_configured") {
+      openMailto(client.email, subject, body);
       const { data: userData } = await supabase.auth.getUser();
-      const studio_id = userData.user?.id;
-      await supabase.from("sent_emails").insert({ studio_id, booking_id: booking.id, template_name: t.name, subject });
-      await refreshSentLog();
-      return;
+      await supabase
+        .from("sent_emails")
+        .insert({ studio_id: userData.user?.id, booking_id: selected.id, template_name: templateName, subject });
+      setStatus({ kind: "ok", text: "Opened your email app with the message filled in." });
+    } else {
+      setStatus({ kind: "error", text: `Couldn't send: ${result.message ?? "unknown error"}` });
     }
-
-    setSendStatus(`Couldn't send: ${result.message ?? "unknown error"}`);
+    setSending(false);
+    await loadSent();
   }
 
   if (loading) return <p className="text-charcoal/60">Loading...</p>;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-script text-4xl leading-tight mb-1">Email templates</h1>
-        <p className="text-charcoal/60 text-sm">{MERGE_FIELD_HELP}</p>
+    <div className="space-y-6">
+      <div className="flex items-end justify-between flex-wrap gap-2">
+        <div>
+          <h1 className="font-script text-4xl leading-tight mb-1">Emails</h1>
+          <p className="text-charcoal/60 text-sm">Write to a bride and see everything you&apos;ve sent.</p>
+        </div>
+        <Link href="/inquiry-settings?tab=emails" className="text-sm text-gold hover:underline">
+          Edit email templates in Settings →
+        </Link>
       </div>
 
-      {(() => {
-        const hasSend = Boolean(bookingId && client);
-        const current = tab ?? (hasSend ? "send" : "library");
-        return (
-          <>
-            <PageTabs
-              active={current}
-              onChange={(k) => setTab(k as "send" | "library")}
-              tabs={[
-                ...(hasSend ? [{ key: "send", label: `Send to ${client?.bride_name ?? ""}` }] : []),
-                { key: "library", label: "Library" },
-              ]}
-            />
-            {hasSend && current === "send" && (
-        <section className="bg-white border border-charcoal/10 rounded-xl p-6">
-          <h2 className="font-serif text-lg mb-1">Send to {client?.bride_name}</h2>
-          <p className="text-charcoal/60 text-sm mb-4">
-            Pick a template — it sends automatically once Vayled&apos;s email is set up, or opens in your own email app
-            pre-filled until then. Either way it logs here once sent.{" "}
-            <Link href={`/bookings/${bookingId}`} className="text-gold hover:underline">
-              Back to booking
-            </Link>
-          </p>
-          <div className="flex flex-wrap gap-2 mb-4">
-            {templates.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => sendTemplate(t)}
-                className="border border-charcoal/20 rounded-md px-3 py-2 text-sm hover:bg-ivory"
+      <PageTabs
+        active={tab}
+        onChange={(k) => setTab(k as "compose" | "sent")}
+        tabs={[
+          { key: "compose", label: "Write an email" },
+          { key: "sent", label: "Sent", count: sent.length },
+        ]}
+      />
+
+      {tab === "compose" && (
+        <section className="bg-white border border-charcoal/10 rounded-xl p-6 space-y-4 max-w-3xl">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="text-sm">
+              <span className="block text-charcoal/60 mb-1">To</span>
+              <select
+                value={bookingId}
+                onChange={(e) => {
+                  setBookingId(e.target.value);
+                  if (templateId) applyChoice(e.target.value, templateId);
+                }}
+                className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white"
               >
-                {t.name}
-              </button>
-            ))}
-          </div>
-          {sendStatus && <p className="text-sm text-charcoal/70 mb-4">{sendStatus}</p>}
-          {sentLog.length > 0 && (
-            <div>
-              <p className="text-xs text-charcoal/50 mb-2">Sent log</p>
-              <div className="space-y-1 text-sm">
-                {sentLog.map((s) => (
-                  <div key={s.id} className="flex justify-between border-b border-charcoal/10 pb-1">
-                    <span>{s.template_name}</span>
-                    <span className="text-charcoal/60">{format(new Date(s.sent_at), "MMM d, h:mm a")}</span>
-                  </div>
+                <option value="">Choose a bride…</option>
+                {bookings.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.clients?.bride_name}
+                    {b.clients?.wedding_date ? ` · ${b.clients.wedding_date}` : ""}
+                  </option>
                 ))}
-              </div>
+              </select>
+              {client && <span className="text-xs text-charcoal/50">{client.email || "No email on file"}</span>}
+            </label>
+            <label className="text-sm">
+              <span className="block text-charcoal/60 mb-1">Start from a template</span>
+              <select
+                value={templateId}
+                onChange={(e) => {
+                  setTemplateId(e.target.value);
+                  applyChoice(bookingId, e.target.value);
+                }}
+                className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white"
+              >
+                <option value="">Write my own</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="block text-sm">
+            <span className="block text-charcoal/60 mb-1">Subject</span>
+            <input
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="block text-charcoal/60 mb-1">Message</span>
+            <textarea
+              rows={10}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+            />
+          </label>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={send}
+              disabled={sending || !selected}
+              className="bg-charcoal text-ivory rounded-md px-5 py-2 text-sm disabled:opacity-50 hover:bg-charcoal/90"
+            >
+              {sending ? "Sending..." : "Send"}
+            </button>
+            {status && (
+              <span className={`text-sm ${status.kind === "ok" ? "text-gold" : "text-red-700"}`}>{status.text}</span>
+            )}
+          </div>
+        </section>
+      )}
+
+      {tab === "sent" && (
+        <section className="bg-white border border-charcoal/10 rounded-xl p-6">
+          {sent.length === 0 ? (
+            <p className="text-sm text-charcoal/60">Nothing sent yet. Emails, quotes and invoices you send will show up here.</p>
+          ) : (
+            <div className="divide-y divide-charcoal/10 text-sm">
+              {sent.map((s) => (
+                <div key={s.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate">{s.subject || s.template_name}</p>
+                    <p className="text-xs text-charcoal/50">
+                      {s.bookings?.clients?.bride_name ?? "Client"}
+                      {s.template_name ? ` · ${s.template_name}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span className="text-charcoal/50 text-xs">{format(new Date(s.sent_at), "MMM d, h:mm a")}</span>
+                    {s.booking_id && (
+                      <Link href={`/bookings/${s.booking_id}`} className="text-gold text-xs hover:underline">
+                        Booking
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </section>
-            )}
-
-            {current === "library" && (
-      <section className="bg-white border border-charcoal/10 rounded-xl p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-serif text-lg">Library</h2>
-          <button onClick={() => startEdit(null)} className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm hover:bg-charcoal/90">
-            New template
-          </button>
-        </div>
-
-        {editing !== null || form.name ? (
-          <div className="border border-charcoal/10 rounded-md p-4 mb-4 space-y-3 text-sm">
-            <input
-              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-              placeholder="Template name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-            <input
-              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-              placeholder="Subject"
-              value={form.subject}
-              onChange={(e) => setForm({ ...form, subject: e.target.value })}
-            />
-            <textarea
-              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-              rows={6}
-              placeholder="Body"
-              value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
-            />
-            <div className="flex gap-2">
-              <button onClick={saveTemplate} className="bg-charcoal text-ivory rounded-md px-4 py-2 hover:bg-charcoal/90">
-                Save
-              </button>
-              <button
-                onClick={() => {
-                  setEditing(null);
-                  setForm({ name: "", subject: "", body: "" });
-                }}
-                className="border border-charcoal/20 rounded-md px-4 py-2"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="space-y-2 text-sm">
-          {templates.map((t) => (
-            <div key={t.id} className="flex items-center justify-between border-b border-charcoal/10 pb-2">
-              <div>
-                <p className="font-medium">{t.name}</p>
-                <p className="text-charcoal/60 text-xs">{t.subject}</p>
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => startEdit(t)} className="text-gold">
-                  Edit
-                </button>
-                <button onClick={() => removeTemplate(t.id)} className="text-red-600">
-                  Remove
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-            )}
-          </>
-        );
-      })()}
+      )}
     </div>
   );
 }
