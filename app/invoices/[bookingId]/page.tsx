@@ -25,6 +25,7 @@ import {
   round2,
   seedLineItemsFromBooking,
 } from "@/lib/invoice";
+import { sendEmail, openMailto } from "@/lib/sendEmail";
 import { format } from "date-fns";
 
 type ScheduleKey = "deposit" | "trial" | "rehearsal" | "balance";
@@ -101,6 +102,11 @@ function InvoiceContent() {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [itemQuery, setItemQuery] = useState("");
   const [itemPickerOpen, setItemPickerOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sendTo, setSendTo] = useState("");
+  const [sendNote, setSendNote] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendMsg, setSendMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -323,6 +329,63 @@ function InvoiceContent() {
     },
   ];
 
+  async function sendInvoice() {
+    if (!booking) return;
+    const to = sendTo.trim() || client?.email || "";
+    if (!to) {
+      setSendMsg({ kind: "error", text: "Add the bride's email first." });
+      return;
+    }
+    setSending(true);
+    setSendMsg(null);
+    // Save first so what she receives matches what's on screen.
+    await saveInvoice();
+
+    const { data: userData } = await supabase.auth.getUser();
+    const { data: studio } = await supabase
+      .from("studio_settings")
+      .select("studio_name")
+      .eq("studio_id", userData.user?.id)
+      .maybeSingle();
+    const studioName: string = studio?.studio_name || "your stylist";
+    const money = (n: number) => `$${n.toFixed(2)}`;
+
+    const lines = items.map((i) => `  ${i.description}: ${i.qty} x ${money(Number(i.rate))} = ${money(round2(i.qty * Number(i.rate)))}`);
+    const schedLines = schedule
+      .filter((s) => s.amount > 0)
+      .map((s) => `  ${s.label}: ${money(s.amount)}, due ${formatDueDate(s.rule, weddingDate)}${s.paid ? " (paid)" : ""}`);
+    const body =
+      `Hi ${client?.bride_name || "there"},\n\n` +
+      (sendNote.trim() ? `${sendNote.trim()}\n\n` : "") +
+      `Here is your invoice from ${studioName}.\n\n` +
+      `Services\n${lines.join("\n")}\n\n` +
+      (tipAmount > 0 ? `Tip: ${money(tipAmount)}\n` : "") +
+      `Total: ${money(total)}\n` +
+      `Paid so far: ${money(collected)}\n` +
+      `Balance due: ${money(outstanding)}\n\n` +
+      (schedLines.length ? `Payment schedule\n${schedLines.join("\n")}\n\n` : "") +
+      `Reply to this email with any questions.\n\n${studioName}`;
+
+    const result = await sendEmail({
+      to,
+      subject: `Your invoice from ${studioName}`,
+      body,
+      replyTo: userData.user?.email ?? null,
+      fromName: studio?.studio_name ?? null,
+      bookingId,
+      templateName: "Invoice",
+    });
+    setSending(false);
+    if (result.ok) {
+      setSendMsg({ kind: "ok", text: `Invoice sent to ${to}.` });
+    } else if (result.reason === "not_configured") {
+      openMailto(to, `Your invoice from ${studioName}`, body);
+      setSendMsg({ kind: "ok", text: "Opened your email app with the invoice filled in." });
+    } else {
+      setSendMsg({ kind: "error", text: result.message ?? "Couldn't send. Please try again." });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-2 print:hidden">
@@ -348,11 +411,62 @@ function InvoiceContent() {
           >
             {saving ? "Saving..." : "Save invoice"}
           </button>
+          <button
+            onClick={() => {
+              setSendOpen((o) => !o);
+              if (!sendTo && client?.email) setSendTo(client.email);
+            }}
+            className="border border-charcoal/20 rounded-md px-4 py-2 text-sm"
+          >
+            Send invoice
+          </button>
           <button onClick={() => window.print()} className="border border-charcoal/20 rounded-md px-4 py-2 text-sm">
             Print / save PDF
           </button>
         </div>
       </div>
+
+      {sendOpen && (
+        <section className="bg-white border border-charcoal/10 rounded-xl p-6 print:hidden">
+          <h2 className="font-serif text-lg mb-1">Send invoice</h2>
+          <p className="text-sm text-charcoal/60 mb-4">
+            Saves the invoice, then emails {client?.bride_name || "the bride"} the itemized invoice and payment schedule.
+          </p>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="text-sm">
+              <span className="block text-charcoal/60 mb-1">Bride&apos;s email</span>
+              <input
+                type="email"
+                value={sendTo}
+                onChange={(e) => setSendTo(e.target.value)}
+                placeholder="bride@email.com"
+                className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+              />
+            </label>
+            <label className="text-sm">
+              <span className="block text-charcoal/60 mb-1">Personal note (optional)</span>
+              <input
+                type="text"
+                value={sendNote}
+                onChange={(e) => setSendNote(e.target.value)}
+                className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+              />
+            </label>
+          </div>
+          <div className="flex items-center gap-3 mt-4">
+            <button
+              onClick={sendInvoice}
+              disabled={sending}
+              className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm disabled:opacity-50 hover:bg-charcoal/90"
+            >
+              {sending ? "Sending..." : "Send now"}
+            </button>
+            {sendMsg && (
+              <span className={`text-sm ${sendMsg.kind === "ok" ? "text-gold" : "text-red-700"}`}>{sendMsg.text}</span>
+            )}
+          </div>
+        </section>
+      )}
 
       <BookingTabs bookingId={bookingId} active="invoice" />
 
