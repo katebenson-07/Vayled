@@ -7,7 +7,7 @@ export const SUPPORT_EMAIL = "info@vayled.com";
 
 export const HELP_KNOWLEDGE = `
 ABOUT VAYLED
-Vayled is a CRM built for bridal hair and makeup studios. It runs on the web at www.vayled.com and as an iPhone/Android app (the app shows the same site, so updates appear automatically). Vayled is in a founding beta and opens to the public on November 25, 2026. Until then, people join the waitlist on the website and are let in as spots open. Studios who join during the beta keep today's founding rate.
+Vayled is a CRM built for bridal hair and makeup studios. It runs on the web at www.vayled.com and as an iPhone/Android app (the app shows the same site, so updates appear automatically). Vayled is in a founding beta and opens to the public on December 15, 2026. Until then, people join the waitlist on the website and are let in as spots open. Studios who join during the beta keep today's founding rate.
 
 PRICING (after beta; previews may change before public launch)
 - Solo: $29/month, 1 stylist.
@@ -42,7 +42,7 @@ COMMON HOW-TOS
 - Add a saved location: Settings > Appointments > Saved locations.
 - Invite a stylist: Stylists page > Invite to log in on their card.
 - Share the inquiry form: Settings has your inquiry link to copy.
-- Get the app: the iPhone and Android apps are coming around the November 25 launch; until then Vayled works in any phone browser.
+- Get the app: the iPhone and Android apps are coming around the December 15 launch; until then Vayled works in any phone browser.
 
 SUPPORT
 For account problems, billing, bugs, or anything not covered here, email ${SUPPORT_EMAIL}.
@@ -72,7 +72,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ["join", "waitlist", "sign up", "signup", "start", "launch", "when", "beta", "access"],
     answer:
-      "Vayled is in a founding beta and opens to the public on November 25, 2026. Join the waitlist on the website and we'll email you as spots open. The beta is free and needs no credit card.",
+      "Vayled is in a founding beta and opens to the public on December 15, 2026. Join the waitlist on the website and we'll email you as spots open. The beta is free and needs no credit card.",
   },
   {
     keywords: ["what is", "what does", "what do", "about", "vayled do", "features", "feature"],
@@ -107,7 +107,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ["app", "iphone", "android", "phone", "download"],
     answer:
-      "The iPhone and Android apps are coming around the November 25 launch. Until then, Vayled works in any phone browser at vayled.com.",
+      "The iPhone and Android apps are coming around the December 15 launch. Until then, Vayled works in any phone browser at vayled.com.",
   },
   {
     keywords: ["delete", "cancel account", "close account"],

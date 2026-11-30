@@ -62,4 +62,4 @@ Also in Xcode, **Signing & Capabilities > + Capability > Push Notifications** (a
 - **Screenshots:** iPhone sizes required (use the simulator).
 - **Account deletion:** Apple requires people to be able to delete their account from inside the app if they can create one. Check this before submitting.
 - **Not "just a website."** Apple can reject an app that only wraps a website (guideline 4.2). The camera and share plugins above are installed so the app can use native features, such as picking photos for a bride's page and sharing a timeline link. These need small code changes in the photo upload and timeline Share button. Push notifications are the strongest option and need an Apple push key.
-- Review usually takes 1 to 3 days, but can take longer or come back with changes, so submit well before Nov 25.
+- Review usually takes 1 to 3 days, but can take longer or come back with changes, so submit well before Dec 15.
