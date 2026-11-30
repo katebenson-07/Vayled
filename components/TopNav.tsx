@@ -9,29 +9,41 @@ import NavIcon from "./NavIcon";
 import { fetchInboxItems, getInboxLastSeen } from "@/lib/inbox";
 
 // Top row of the menu, then the rest in a quieter list (same pages as before).
-const MAIN_ITEMS = [
+type NavLink = { href: string; label: string };
+type NavGroup = { key: string; label: string; children: NavLink[] };
+
+const MAIN_ITEMS: (NavLink | NavGroup)[] = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/inbox", label: "Inbox" },
   { href: "/bookings", label: "Bookings" },
+  { href: "/inquiries", label: "Inquiries" },
   { href: "/calendar", label: "Calendar" },
   { href: "/appointments", label: "Appointments" },
-  { href: "/clients", label: "Clients" },
-] as const;
+  {
+    key: "clients",
+    label: "Clients",
+    children: [
+      { href: "/clients", label: "All clients" },
+      { href: "/contracts", label: "Contracts" },
+    ],
+  },
+  {
+    key: "business",
+    label: "Business",
+    children: [
+      { href: "/analytics", label: "Analytics" },
+      { href: "/expenses", label: "Expenses" },
+      { href: "/stylists", label: "Stylists" },
+      { href: "/payroll", label: "Payroll" },
+      { href: "/inquiry-settings", label: "Settings" },
+    ],
+  },
+];
 
-const MORE_ITEMS = [
-  { href: "/inquiries", label: "Inquiries" },
-  { href: "/contracts", label: "Contracts" },
-  { href: "/stylists", label: "Stylists" },
-  { href: "/payroll", label: "Payroll" },
-  { href: "/emails", label: "Emails" },
-] as const;
+const MORE_ITEMS = [{ href: "/emails", label: "Emails" }] as const;
 
-// Grouped under one expandable "Business" item in the menu.
-const BUSINESS_ITEMS = [
-  { href: "/analytics", label: "Analytics" },
-  { href: "/expenses", label: "Expenses" },
-  { href: "/inquiry-settings", label: "Settings" },
-] as const;
+const isGroup = (i: NavLink | NavGroup): i is NavGroup => "children" in i;
+const matches = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -53,7 +65,7 @@ export default function TopNav() {
   const [subtitle, setSubtitle] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
   const [inquiryCount, setInquiryCount] = useState(0);
-  const [businessOpen, setBusinessOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
 
   useEffect(() => {
     async function load() {
@@ -87,7 +99,12 @@ export default function TopNav() {
   useEffect(() => {
     setMenuOpen(false);
     setAccountOpen(false);
-    setBusinessOpen(BUSINESS_ITEMS.some((b) => pathname === b.href));
+    // Open whichever group the current page lives in.
+    setOpenGroups(
+      MAIN_ITEMS.filter(isGroup)
+        .filter((g) => g.children.some((c) => matches(pathname, c.href)))
+        .map((g) => g.key)
+    );
   }, [pathname]);
 
   useEffect(() => {
@@ -183,6 +200,38 @@ export default function TopNav() {
             </div>
             <nav className="px-8 pb-10">
               {MAIN_ITEMS.map((item) => {
+                if (isGroup(item)) {
+                  const open = openGroups.includes(item.key);
+                  return (
+                    <div key={item.key} className="border-b border-ivory/15">
+                      <button
+                        onClick={() =>
+                          setOpenGroups((g) => (g.includes(item.key) ? g.filter((k) => k !== item.key) : [...g, item.key]))
+                        }
+                        aria-expanded={open}
+                        className="w-full flex items-center justify-between py-3.5 font-logo text-[13px] uppercase tracking-[0.22em] text-ivory/90 hover:text-ivory"
+                      >
+                        <span>{item.label}</span>
+                        <span className={`text-lg leading-none transition-transform ${open ? "rotate-45" : ""}`}>+</span>
+                      </button>
+                      {open && (
+                        <div className="pb-3 pl-4">
+                          {item.children.map((child) => (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              className={`block py-2 text-sm tracking-wide ${
+                                matches(pathname, child.href) ? "text-ivory" : "text-ivory/65 hover:text-ivory"
+                              }`}
+                            >
+                              {child.label}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 const active = pathname === item.href;
                 return (
                   <Link
@@ -194,34 +243,10 @@ export default function TopNav() {
                   >
                     {item.label}
                     {item.href === "/inbox" && badge(unreadCount)}
+                    {item.href === "/inquiries" && badge(inquiryCount)}
                   </Link>
                 );
               })}
-              <div className="border-b border-ivory/15">
-                <button
-                  onClick={() => setBusinessOpen((v) => !v)}
-                  aria-expanded={businessOpen}
-                  className="w-full flex items-center justify-between py-3.5 font-logo text-[13px] uppercase tracking-[0.22em] text-ivory/90 hover:text-ivory"
-                >
-                  <span>Business</span>
-                  <span className={`text-lg leading-none transition-transform ${businessOpen ? "rotate-45" : ""}`}>+</span>
-                </button>
-                {businessOpen && (
-                  <div className="pb-3 pl-4">
-                    {BUSINESS_ITEMS.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`block py-2 text-sm tracking-wide ${
-                          pathname === item.href ? "text-ivory" : "text-ivory/65 hover:text-ivory"
-                        }`}
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
               <div className="mt-8">
                 {MORE_ITEMS.map((item) => (
                   <Link
@@ -232,7 +257,6 @@ export default function TopNav() {
                     }`}
                   >
                     {item.label}
-                    {item.href === "/inquiries" && badge(inquiryCount)}
                   </Link>
                 ))}
                 <button onClick={handleSignOut} className="block py-2 text-sm tracking-wide text-ivory/65 hover:text-ivory">
