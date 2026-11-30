@@ -24,6 +24,10 @@ const MORE_ITEMS = [
   { href: "/stylists", label: "Stylists" },
   { href: "/payroll", label: "Payroll" },
   { href: "/emails", label: "Emails" },
+] as const;
+
+// Grouped under one expandable "Business" item in the menu.
+const BUSINESS_ITEMS = [
   { href: "/analytics", label: "Analytics" },
   { href: "/expenses", label: "Expenses" },
   { href: "/inquiry-settings", label: "Settings" },
@@ -49,6 +53,7 @@ export default function TopNav() {
   const [subtitle, setSubtitle] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
   const [inquiryCount, setInquiryCount] = useState(0);
+  const [businessOpen, setBusinessOpen] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -82,6 +87,7 @@ export default function TopNav() {
   useEffect(() => {
     setMenuOpen(false);
     setAccountOpen(false);
+    setBusinessOpen(BUSINESS_ITEMS.some((b) => pathname === b.href));
   }, [pathname]);
 
   useEffect(() => {
@@ -191,6 +197,31 @@ export default function TopNav() {
                   </Link>
                 );
               })}
+              <div className="border-b border-ivory/15">
+                <button
+                  onClick={() => setBusinessOpen((v) => !v)}
+                  aria-expanded={businessOpen}
+                  className="w-full flex items-center justify-between py-3.5 font-logo text-[13px] uppercase tracking-[0.22em] text-ivory/90 hover:text-ivory"
+                >
+                  <span>Business</span>
+                  <span className={`text-lg leading-none transition-transform ${businessOpen ? "rotate-45" : ""}`}>+</span>
+                </button>
+                {businessOpen && (
+                  <div className="pb-3 pl-4">
+                    {BUSINESS_ITEMS.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`block py-2 text-sm tracking-wide ${
+                          pathname === item.href ? "text-ivory" : "text-ivory/65 hover:text-ivory"
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
               <div className="mt-8">
                 {MORE_ITEMS.map((item) => (
                   <Link
