@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
-import { Booking, BookingStatus, Client } from "@/lib/types";
+import { Booking, Client } from "@/lib/types";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 
 type BookingWithClient = Booking & { clients: Client | null };
@@ -24,13 +24,25 @@ const STATUS_ACCENT: Record<string, string> = {
   ghosted: "bg-red-300",
 };
 
-const FILTERS: { key: "all" | BookingStatus; label: string }[] = [
+type Bucket = "upcoming" | "past" | "closed";
+type Filter = "all" | Bucket;
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "upcoming", label: "Upcoming" },
+  { key: "past", label: "Past" },
+  { key: "closed", label: "Cancelled / ghosted" },
   { key: "all", label: "All" },
-  { key: "booked", label: "Booked" },
-  { key: "completed", label: "Completed" },
-  { key: "cancelled", label: "Cancelled" },
-  { key: "ghosted", label: "Ghosted" },
 ];
+
+// Sorted automatically by wedding date: once the day passes, a booking moves
+// from Upcoming to Past on its own, so Upcoming always starts with the next wedding.
+function bucketFor(b: BookingWithClient): Bucket {
+  if (b.status === "cancelled" || b.status === "ghosted") return "closed";
+  const date = b.clients?.wedding_date;
+  const today = new Date().toISOString().slice(0, 10);
+  if (b.status === "completed" || (date && date < today)) return "past";
+  return "upcoming";
+}
 
 function initials(name: string | undefined | null) {
   if (!name) return "?";
@@ -44,7 +56,7 @@ function BookingsContent() {
   const [bookings, setBookings] = useState<BookingWithClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | BookingStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<Filter>("upcoming");
 
   async function load() {
     const { data } = await supabase.from("bookings").select("*, clients(*)").neq("status", "inquiry");
@@ -65,7 +77,7 @@ function BookingsContent() {
   }, []);
 
   const filteredBookings = bookings.filter((b) => {
-    if (statusFilter !== "all" && b.status !== statusFilter) return false;
+    if (statusFilter !== "all" && bucketFor(b) !== statusFilter) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       const haystack = `${b.clients?.bride_name ?? ""} ${b.clients?.venue ?? ""}`.toLowerCase();
@@ -73,6 +85,11 @@ function BookingsContent() {
     }
     return true;
   });
+
+  // Upcoming: soonest wedding first. Past / closed: most recent first.
+  if (statusFilter === "past" || statusFilter === "closed") {
+    filteredBookings.sort((a, b) => (b.clients?.wedding_date ?? "").localeCompare(a.clients?.wedding_date ?? ""));
+  }
 
   return (
     <div>
@@ -88,11 +105,11 @@ function BookingsContent() {
         <div className="mb-6">
           <PageTabs
             active={statusFilter}
-            onChange={(k) => setStatusFilter(k as typeof statusFilter)}
+            onChange={(k) => setStatusFilter(k as Filter)}
             tabs={FILTERS.map((f) => ({
               key: f.key,
               label: f.label,
-              count: f.key === "all" ? bookings.length : bookings.filter((b) => b.status === f.key).length,
+              count: f.key === "all" ? bookings.length : bookings.filter((b) => bucketFor(b) === f.key).length,
             }))}
           />
           <input
@@ -117,7 +134,11 @@ function BookingsContent() {
       ) : filteredBookings.length === 0 ? (
         <div className="bg-white border border-charcoal/10 rounded-xl p-8 text-center">
           <p className="font-serif text-lg mb-1">No matches</p>
-          <p className="text-sm text-charcoal/60">Try a different search or filter.</p>
+          <p className="text-sm text-charcoal/60">
+            {statusFilter === "upcoming" && !search.trim()
+              ? "No upcoming weddings. Past ones are in the Past tab."
+              : "Try a different search or filter."}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
