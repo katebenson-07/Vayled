@@ -649,7 +649,7 @@ function BookingDetail() {
       ? new Date(`${client.wedding_date}T${booking.start_time}`)
       : new Date(`${client.wedding_date}T${booking.ready_by_time}`);
     if (!isNaN(anchor.getTime())) {
-      const buffer = booking.buffer_minutes ?? 10;
+      const buffer = 0; // no buffer between people
       const groups = new Map<string, PartyMember[]>();
       for (const m of members) {
         const key = m.assigned_stylist_id ?? "unassigned";
@@ -1457,19 +1457,6 @@ function BookingDetail() {
                   ) : (
                     <p className="text-charcoal/40 text-xs">Not set</p>
                   )}
-                </div>
-                <div className="bg-ivory rounded-lg p-3">
-                  <p className="text-xs text-charcoal/60 mb-1">Buffer between people</p>
-                  <div className="flex items-center justify-center gap-1">
-                    <input
-                      type="number"
-                      min={0}
-                      className="border border-charcoal/20 rounded-md px-1.5 py-0.5 text-sm w-14 text-center focus:outline-none focus:border-charcoal/30"
-                      value={booking.buffer_minutes ?? 10}
-                      onChange={(e) => updateBooking({ buffer_minutes: parseInt(e.target.value) || 0 })}
-                    />
-                    <span className="font-medium text-sm">min</span>
-                  </div>
                 </div>
                 <div className="bg-ivory rounded-lg p-3">
                   <p className="text-xs text-charcoal/60 mb-1">Ceremony time</p>

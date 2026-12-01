@@ -21,7 +21,7 @@ PRICING (after beta; previews may change before public launch)
 FEATURES
 - Bookings and inquiries: a public inquiry form (each studio gets its own link) collects name, wedding date, party size, venue, getting-ready location, email, phone, and optional text-message consent. Inquiries show up in the Inquiries page and the Inbox; booked jobs live on the Bookings page.
 - Clients: each bride has a page with details and bookings.
-- Timeline builder: build the wedding-day timeline for the whole team. Split the wedding party across stylists by headcount with Quick assign, set a shared start time or a ready-by time, set buffer between people and ceremony time, drag people between stylists, and print or share it.
+- Timeline builder: build the wedding-day timeline for the whole team. Split the wedding party across stylists by headcount with Quick assign, set a shared start time or a ready-by time, set the ceremony time, drag people between stylists, and print or share it.
 - Appointments: preview sessions, rehearsals, and other meetings in one date-grouped list. Appointment titles (Preview, Rehearsal, Bridal Shower, or your own) and saved locations (including "At the client's address") are managed in Settings > Appointments. Times are chosen from dropdowns.
 - Preview scheduling: offer a few times and send the bride a link; she picks one on a calendar and it fills in the date and time.
 - Contracts: edit your contract sections, preview what the client sees, send for signing.

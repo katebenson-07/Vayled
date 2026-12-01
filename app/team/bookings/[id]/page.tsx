@@ -163,7 +163,7 @@ function WeddingDetail() {
   if (booking.ready_by_time && client.wedding_date && myMembers.length > 0) {
     const readyBy = new Date(`${client.wedding_date}T${booking.ready_by_time}`);
     if (!isNaN(readyBy.getTime())) {
-      myTimeline = computeTimeline(readyBy, myMembers, booking.buffer_minutes ?? 10);
+      myTimeline = computeTimeline(readyBy, myMembers, 0);
     }
   }
 

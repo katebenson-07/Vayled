@@ -91,7 +91,7 @@ export default function BridePortalPage() {
       ...m,
     }));
 
-    const buffer = booking.buffer_minutes ?? 10;
+    const buffer = 0; // no buffer between people
     const groups = new Map<string, PartyMember[]>();
     for (const m of asPartyMembers) {
       const key = m.assigned_stylist_id ?? "unassigned";
