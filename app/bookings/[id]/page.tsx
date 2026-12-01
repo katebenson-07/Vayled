@@ -1,7 +1,7 @@
 "use client";
 
 import TimeSelect from "@/components/TimeSelect";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
@@ -196,6 +196,55 @@ function BookingDetail() {
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // The bride is always on the timeline: add her automatically, and put her on
+  // the lead stylist's list. If she's already been moved to someone, leave her be.
+  const brideSyncing = useRef(false);
+  useEffect(() => {
+    if (loading || !client || !booking || brideSyncing.current) return;
+    if (booking.status === "cancelled" || booking.status === "ghosted") return;
+    const lead = assignedStylists.find((a) => a.role === "lead") ?? assignedStylists[0];
+    const bride = members.find((m) => m.role === "bride");
+    if (!bride) {
+      brideSyncing.current = true;
+      supabase
+        .from("party_members")
+        .insert({
+          booking_id: id,
+          stylist_id: booking.stylist_id,
+          name: client.bride_name || "Bride",
+          role: "bride",
+          hair: true,
+          makeup: true,
+          prep_minutes: 60,
+          price: 0,
+          order_index: -1,
+          assigned_stylist_id: lead?.stylist_id ?? null,
+        })
+        .select()
+        .single()
+        .then(({ data, error }) => {
+          if (!error && data) {
+            setMembers((prev) => (prev.some((m) => m.role === "bride") ? prev : [data as PartyMember, ...prev]));
+            brideSyncing.current = false;
+          }
+          // On error the flag stays set so we don't retry in a loop; "+ Add bride" still works.
+        });
+    } else if (!bride.assigned_stylist_id && lead) {
+      brideSyncing.current = true;
+      supabase
+        .from("party_members")
+        .update({ assigned_stylist_id: lead.stylist_id })
+        .eq("id", bride.id)
+        .then(({ error }) => {
+          if (!error) {
+            setMembers((prev) => prev.map((m) => (m.id === bride.id ? { ...m, assigned_stylist_id: lead.stylist_id } : m)));
+            brideSyncing.current = false;
+          }
+        });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, client, booking, members, assignedStylists]);
 
   async function updateBooking(fields: Partial<Booking>) {
     if (!booking) return;
