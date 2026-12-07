@@ -1546,3 +1546,106 @@ end;
 $$;
 
 grant execute on function public.respond_quote(uuid, text, text, text) to anon, authenticated;
+-- ============================================================================
+-- Preview questionnaires: stylists build their own question sets; the bride
+-- gets one automatically when a preview is booked and answers at
+-- /questionnaire/<bookingId> (no login). Run once in Supabase SQL Editor.
+-- ============================================================================
+
+create table if not exists questionnaires (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  intro text,
+  -- [{ id, type: 'short'|'long'|'choice'|'multi'|'yesno', label, options?: string[], required?: boolean }]
+  questions jsonb not null default '[]'::jsonb,
+  -- The one sent automatically when a preview is booked. Only one per studio.
+  is_default boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table questionnaires enable row level security;
+drop policy if exists "Studio manages own questionnaires" on questionnaires;
+create policy "Studio manages own questionnaires" on questionnaires
+  for all to authenticated
+  using (studio_id = auth.uid())
+  with check (studio_id = auth.uid());
+
+create table if not exists questionnaire_responses (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  booking_id uuid not null references bookings(id) on delete cascade,
+  questionnaire_id uuid references questionnaires(id) on delete set null,
+  -- Copy of the questions at send time, so editing the template later doesn't change what she saw.
+  name text not null,
+  intro text,
+  questions jsonb not null default '[]'::jsonb,
+  answers jsonb,
+  sent_at timestamptz not null default now(),
+  submitted_at timestamptz
+);
+
+create index if not exists questionnaire_responses_booking_idx on questionnaire_responses (booking_id);
+
+alter table questionnaire_responses enable row level security;
+drop policy if exists "Studio manages own questionnaire responses" on questionnaire_responses;
+create policy "Studio manages own questionnaire responses" on questionnaire_responses
+  for all to authenticated
+  using (studio_id = auth.uid())
+  with check (studio_id = auth.uid());
+
+-- Public: the bride's form for a booking (latest one sent).
+create or replace function public.get_questionnaire(p_booking_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r questionnaire_responses%rowtype;
+  v_client clients%rowtype;
+  v_studio text;
+begin
+  select * into r from questionnaire_responses
+    where booking_id = p_booking_id order by sent_at desc limit 1;
+  if not found then return null; end if;
+  select c.* into v_client from clients c join bookings b on b.client_id = c.id where b.id = p_booking_id;
+  select studio_name into v_studio from studio_settings where studio_id = r.studio_id;
+  return jsonb_build_object(
+    'name', r.name,
+    'intro', r.intro,
+    'questions', r.questions,
+    'submitted', r.submitted_at is not null,
+    'bride_name', v_client.bride_name,
+    'studio_name', coalesce(v_studio, 'Your stylist')
+  );
+end;
+$$;
+grant execute on function public.get_questionnaire(uuid) to anon, authenticated;
+
+-- Public: save her answers (once).
+create or replace function public.submit_questionnaire(p_booking_id uuid, p_answers jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r questionnaire_responses%rowtype;
+begin
+  select * into r from questionnaire_responses
+    where booking_id = p_booking_id order by sent_at desc limit 1 for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'We could not find this questionnaire.');
+  end if;
+  if r.submitted_at is not null then
+    return jsonb_build_object('ok', false, 'error', 'Thank you, your answers were already received.');
+  end if;
+  if p_answers is null or jsonb_typeof(p_answers) <> 'object' or length(p_answers::text) > 60000 then
+    return jsonb_build_object('ok', false, 'error', 'Something went wrong. Please try again.');
+  end if;
+  update questionnaire_responses set answers = p_answers, submitted_at = now() where id = r.id;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+grant execute on function public.submit_questionnaire(uuid, jsonb) to anon, authenticated;

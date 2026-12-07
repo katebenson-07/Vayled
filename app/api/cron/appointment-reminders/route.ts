@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { brandedEmail, emailButton, emailParagraph } from "@/lib/emailHtml";
+import { DEFAULT_QUESTIONNAIRE } from "@/lib/defaultQuestionnaire";
 import { buildReminder, DEFAULT_FEEDBACK_TEMPLATE, DEFAULT_REMINDER_TEMPLATE, fillTemplate, sendViaTwilio, toE164 } from "@/lib/sms";
 
 /**
@@ -73,7 +75,8 @@ export async function GET(req: NextRequest) {
       studio_phone: studio?.contact_phone ?? null,
     });
     const err = await sendViaTwilio(phone, body);
-    if (err === "not_configured") return NextResponse.json({ error: "Twilio not configured." }, { status: 501 });
+    // Texting isn't set up yet: skip texts but still run the email jobs below.
+    if (err === "not_configured") break;
     if (err) {
       failed++;
       continue;
@@ -127,5 +130,89 @@ export async function GET(req: NextRequest) {
     await db.from("trial_sessions").update({ feedback_sent_at: new Date().toISOString() }).eq("id", t.id);
     feedbackSent++;
   }
-  return NextResponse.json({ sent, feedbackSent, failed });
+
+  // Preview questionnaire: email the bride the studio's default questionnaire
+  // one week before her preview (one time per booking). A preview booked less
+  // than a week out gets it on the next run.
+  let questionnairesSent = 0;
+  const weekOut = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const resendKey = process.env.RESEND_API_KEY;
+  if (resendKey) {
+    const { data: upcoming } = await db
+      .from("trial_sessions")
+      .select("id, studio_id, booking_id, session_date, completed")
+      .gte("session_date", from)
+      .lte("session_date", weekOut)
+      .or("completed.is.null,completed.eq.false");
+    for (const t of upcoming ?? []) {
+      const { data: already } = await db
+        .from("questionnaire_responses")
+        .select("id")
+        .eq("booking_id", t.booking_id)
+        .limit(1);
+      if (already && already.length > 0) continue;
+
+      const { data: booking } = await db.from("bookings").select("client_id, status").eq("id", t.booking_id).maybeSingle();
+      if (!booking || booking.status === "cancelled" || booking.status === "ghosted") continue;
+      const [{ data: client }, { data: studio }, { data: qs }] = await Promise.all([
+        db.from("clients").select("bride_name, email").eq("id", booking.client_id).maybeSingle(),
+        db.from("studio_settings").select("studio_name, contact_email").eq("studio_id", t.studio_id).maybeSingle(),
+        db.from("questionnaires").select("*").eq("studio_id", t.studio_id).order("is_default", { ascending: false }).order("created_at").limit(1),
+      ]);
+      if (!client?.email) continue;
+      const q = qs?.[0] ?? { id: null, ...DEFAULT_QUESTIONNAIRE };
+
+      const link = `${site}/questionnaire/${t.booking_id}`;
+      const studioName = studio?.studio_name || "Your stylist";
+      const first = (client.bride_name || "there").split(" ")[0];
+      const subject = "A few quick questions before your preview";
+      const text = `Hi ${first}!\n\nYour preview is coming up and I would love to get to know what you have in mind. This takes about 5 minutes:\n\n${link}\n\nThank you!\n${studioName}`;
+      const html = brandedEmail({
+        studioName,
+        heading: "Before your preview",
+        bodyHtml:
+          emailParagraph(`Hi ${first}!`) +
+          emailParagraph(
+            "Your preview is coming up and I would love to get to know what you have in mind for your wedding day look. These questions take about 5 minutes."
+          ) +
+          emailButton("Answer my questions", link) +
+          emailParagraph(`Thank you!\n${studioName}`),
+      });
+
+      const fromAddress = process.env.RESEND_FROM_EMAIL || "notifications@vayled.com";
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: `${studioName} <${fromAddress}>`,
+          to: [client.email],
+          reply_to: studio?.contact_email || undefined,
+          subject,
+          text,
+          html,
+        }),
+      });
+      if (!res.ok) {
+        failed++;
+        continue;
+      }
+      await db.from("questionnaire_responses").insert({
+        studio_id: t.studio_id,
+        booking_id: t.booking_id,
+        questionnaire_id: q.id,
+        name: q.name,
+        intro: q.intro,
+        questions: q.questions,
+      });
+      await db.from("sent_emails").insert({
+        studio_id: t.studio_id,
+        booking_id: t.booking_id,
+        template_name: "Preview prep questionnaire",
+        subject,
+      });
+      questionnairesSent++;
+    }
+  }
+
+  return NextResponse.json({ sent, feedbackSent, questionnairesSent, failed });
 }

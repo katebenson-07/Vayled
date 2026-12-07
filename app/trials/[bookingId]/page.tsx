@@ -8,7 +8,7 @@ import BookingTabs from "@/components/BookingTabs";
 import LocationPicker from "@/components/LocationPicker";
 import TimeSelect from "@/components/TimeSelect";
 import { supabase } from "@/lib/supabaseClient";
-import { Booking, Client, TrialSession, TrialSlotOffer } from "@/lib/types";
+import { Booking, Client, TrialSession, TrialSlotOffer, QuestionnaireResponse } from "@/lib/types";
 import { format, parseISO } from "date-fns";
 
 function Stars({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
@@ -40,6 +40,8 @@ function TrialContent() {
   const [loading, setLoading] = useState(true);
   const [feedbackLinkCopied, setFeedbackLinkCopied] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [qr, setQr] = useState<QuestionnaireResponse | null>(null);
+  const [qLinkCopied, setQLinkCopied] = useState(false);
 
   async function loadSlots() {
     const { data } = await supabase
@@ -75,6 +77,13 @@ function TrialContent() {
       trialData = created;
     }
     setTrial(trialData as TrialSession);
+    const { data: qrData } = await supabase
+      .from("questionnaire_responses")
+      .select("*")
+      .eq("booking_id", bookingId)
+      .order("sent_at", { ascending: false })
+      .limit(1);
+    setQr(((qrData as QuestionnaireResponse[]) ?? [])[0] ?? null);
     await loadSlots();
     setLoading(false);
   }
@@ -400,6 +409,45 @@ function TrialContent() {
           defaultValue={trial.changes_text ?? ""}
           onBlur={(e) => update({ changes_text: e.target.value })}
         />
+      </section>
+
+      <section className="bg-white border border-charcoal/10 rounded-xl p-6">
+        <h2 className="font-serif text-lg mb-1">Preview questionnaire</h2>
+        <p className="text-xs text-charcoal/50 mb-3">
+          {qr?.submitted_at
+            ? `${client?.bride_name?.split(" ")[0] ?? "She"} answered "${qr.name}".`
+            : qr
+            ? `"${qr.name}" was emailed to her. Waiting for her answers.`
+            : "It goes to her automatically by email one week before her preview. Build your own in Settings > Questionnaires."}
+        </p>
+        <div className="flex flex-wrap items-center gap-2 text-sm mb-3">
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(`${window.location.origin}/questionnaire/${bookingId}`);
+              setQLinkCopied(true);
+              setTimeout(() => setQLinkCopied(false), 2000);
+            }}
+            disabled={!qr}
+            className="border border-charcoal/20 rounded-md px-3 py-1.5 hover:bg-ivory disabled:opacity-40"
+          >
+            {qLinkCopied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+        {qr?.submitted_at && qr.answers && (
+          <div className="space-y-3 text-sm">
+            {qr.questions.map((q) => {
+              const a = qr.answers?.[q.id];
+              const text = Array.isArray(a) ? a.join(", ") : a;
+              if (!text) return null;
+              return (
+                <div key={q.id}>
+                  <p className="text-charcoal/60 text-xs">{q.label}</p>
+                  <p className="whitespace-pre-wrap">{text}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="bg-white border border-charcoal/10 rounded-xl p-6">

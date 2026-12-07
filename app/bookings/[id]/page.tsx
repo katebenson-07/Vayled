@@ -18,6 +18,7 @@ import {
   Vendor,
   TrialSession,
   ClientPhoto,
+  QuestionnaireResponse,
 } from "@/lib/types";
 import { computeTimeline, computeTimelineFromStart } from "@/lib/timeline";
 import { isNativeApp, pickPhoto, shareLink } from "@/lib/native";
@@ -79,6 +80,7 @@ function BookingDetail() {
   const [partySizeInput, setPartySizeInput] = useState("");
   const [quote, setQuote] = useState<{ status: string; signed_name: string | null } | null>(null);
   const [invoiceSent, setInvoiceSent] = useState(false);
+  const [qr, setQr] = useState<QuestionnaireResponse | null>(null);
 
   async function loadAll() {
     const { data: bookingData } = await supabase.from("bookings").select("*").eq("id", id).single();
@@ -188,6 +190,14 @@ function BookingDetail() {
       .eq("template_name", "Invoice")
       .limit(1);
     setInvoiceSent((sentData ?? []).length > 0);
+
+    const { data: qrData } = await supabase
+      .from("questionnaire_responses")
+      .select("*")
+      .eq("booking_id", id)
+      .order("sent_at", { ascending: false })
+      .limit(1);
+    setQr(((qrData as QuestionnaireResponse[]) ?? [])[0] ?? null);
 
     setLoading(false);
   }
@@ -737,6 +747,18 @@ function BookingDetail() {
           : undefined,
       action: trial?.completed ? undefined : { label: trial?.session_date ? "Open" : "Schedule", href: `/trials/${id}` },
     },
+    {
+      label: "Preview questionnaire",
+      done: !!qr?.submitted_at,
+      note: qr?.submitted_at
+        ? "She answered it"
+        : qr
+        ? "Sent, waiting for her answers"
+        : trial?.session_date
+        ? `Goes out ${format(subDays(parseISO(trial.session_date), 7), "MMM d")}`
+        : "Sent automatically 1 week before her preview",
+      action: qr ? { label: qr.submitted_at ? "View answers" : "View", onClick: () => setActiveTab("notes") } : undefined,
+    },
     ...(booking.status === "booked" || booking.status === "completed"
       ? [
           {
@@ -1269,6 +1291,31 @@ function BookingDetail() {
 
       {activeTab === "notes" && (
         <>
+          {qr && (
+            <section className="bg-white border border-charcoal/10 rounded-xl p-5">
+              <h2 className="font-serif text-lg mb-1">Preview questionnaire</h2>
+              <p className="text-xs text-charcoal/50 mb-3">
+                {qr.submitted_at
+                  ? `Answered ${format(parseISO(qr.submitted_at), "MMM d")}`
+                  : `Sent ${format(parseISO(qr.sent_at), "MMM d")}. Waiting for her answers.`}
+              </p>
+              {qr.submitted_at && qr.answers && (
+                <div className="space-y-3 text-sm">
+                  {qr.questions.map((q) => {
+                    const a = qr.answers?.[q.id];
+                    const text = Array.isArray(a) ? a.join(", ") : a;
+                    if (!text) return null;
+                    return (
+                      <div key={q.id}>
+                        <p className="text-charcoal/60 text-xs">{q.label}</p>
+                        <p className="whitespace-pre-wrap">{text}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
           <div className="flex flex-wrap gap-2 text-sm">
             <Link href={`/trials/${id}`} className="border border-charcoal/20 rounded-md px-3 py-2 hover:bg-white">
               Open full preview session (fee, ratings, quote) →

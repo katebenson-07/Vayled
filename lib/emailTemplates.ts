@@ -8,7 +8,7 @@ import { EmailTemplate } from "./types";
  *
  * Merge fields available: {{bride_name}}, {{wedding_date}}, {{venue}},
  * {{contract_total}}, {{deposit_amount}}, {{balance_due}}, {{studio_name}},
- * {{contact_email}}, {{contact_phone}}, {{trial_pick_link}}, {{feedback_link}}.
+ * {{contact_email}}, {{contact_phone}}, {{trial_pick_link}}, {{questionnaire_link}}, {{feedback_link}}.
  */
 export const DEFAULT_TEMPLATES: Omit<EmailTemplate, "id" | "studio_id" | "created_at">[] = [
   {
@@ -106,14 +106,9 @@ See you soon!
     subject: "A few quick questions before your preview",
     body: `Hi {{bride_name}},
 
-So excited for your preview! To help me prepare, could you answer a few quick questions beforehand?
+So excited for your preview! To help me prepare, could you answer a few quick questions beforehand? It takes about 5 minutes:
 
-1. What's your hair type and texture (fine, thick, curly, color-treated)? Any plans to color or cut before the wedding?
-2. Any skin sensitivities, allergies, or products to avoid?
-3. Do you have inspiration photos for hair and/or makeup you'd like to send over?
-4. What's the overall vibe you're going for (natural, glam, romantic, editorial)?
-5. Will you wear your hair up, down, or half up? Is there a veil or accessory to plan around?
-6. Will anyone be joining you at the preview?
+{{questionnaire_link}}
 
 Please also bring a photo of your dress and any accessories if you can.
 

@@ -8,6 +8,7 @@ import FaceIdToggle from "@/components/FaceIdToggle";
 import DeleteAccount from "@/components/DeleteAccount";
 import BillingPanel from "@/components/BillingPanel";
 import EmailTemplateLibrary from "@/components/EmailTemplateLibrary";
+import QuestionnaireBuilder from "@/components/QuestionnaireBuilder";
 import { isNativeApp } from "@/lib/native";
 import { supabase } from "@/lib/supabaseClient";
 import { AppointmentLocation, AppointmentType, CustomQuestion, InquiryFormSettings, ServiceCatalogItem, StudioSettings } from "@/lib/types";
@@ -67,7 +68,7 @@ const PROFILE_DEFAULTS: ProfileFields = {
   default_deposit_flat: 0,
 };
 
-type Tab = "profile" | "notifications" | "inquiry" | "invoice" | "appointments" | "emails" | "billing";
+type Tab = "profile" | "notifications" | "inquiry" | "invoice" | "appointments" | "emails" | "questionnaires" | "billing";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "profile", label: "Personal Information" },
@@ -76,6 +77,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "invoice", label: "Invoice" },
   { id: "appointments", label: "Appointments" },
   { id: "emails", label: "Email Templates" },
+  { id: "questionnaires", label: "Questionnaires" },
   { id: "billing", label: "Billing" },
 ];
 
@@ -769,6 +771,12 @@ function InquirySettingsContent() {
       {activeTab === "emails" && (
         <section className="bg-white border border-charcoal/10 rounded-xl p-6">
           <EmailTemplateLibrary />
+        </section>
+      )}
+
+      {activeTab === "questionnaires" && (
+        <section className="bg-white border border-charcoal/10 rounded-xl p-6">
+          <QuestionnaireBuilder />
         </section>
       )}
 

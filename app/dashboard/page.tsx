@@ -283,17 +283,32 @@ function DashboardContent() {
   // scheduled yet. Action links straight to that booking's Trial page to
   // enter a date, since the fix here happens in Vayled, not by email.
   const scheduledTrialBookingIds = new Set(trials.filter((t) => t.session_date).map((t) => t.booking_id));
+  // Shows up once the booking's "send by" date (6 months before the wedding)
+  // is within a week, or has passed, so it appears on its own at the right time.
   const trialBookingReminders: Reminder[] = bookings
-    .filter((b) => b.status === "booked" && !scheduledTrialBookingIds.has(b.id))
-    .map((b) => ({
-      id: `trial-book-${b.id}`,
-      name: b.clients?.bride_name ?? "Unknown",
-      message: "No preview booked yet",
-      urgent: false,
-      kind: "link" as const,
-      href: `/trials/${b.id}`,
-      actionLabel: "Schedule",
-    }));
+    .filter((b) => b.status === "booked" && b.clients?.wedding_date && !scheduledTrialBookingIds.has(b.id))
+    .map((b): Reminder | null => {
+      const wedding = parseISO(b.clients!.wedding_date!);
+      if (isBefore(wedding, today)) return null;
+      const sendBy = subMonths(wedding, 6);
+      const daysUntil = differenceInCalendarDays(sendBy, today);
+      if (daysUntil > 7) return null;
+      return {
+        id: `trial-book-${b.id}`,
+        name: b.clients?.bride_name ?? "Unknown",
+        message:
+          daysUntil < 0
+            ? `Send the preview scheduling link (was due ${format(sendBy, "MMM d")})`
+            : daysUntil === 0
+            ? "Send the preview scheduling link today"
+            : `Send the preview scheduling link by ${format(sendBy, "MMM d")}`,
+        urgent: daysUntil < 0,
+        kind: "link" as const,
+        href: `/trials/${b.id}`,
+        actionLabel: "Schedule",
+      };
+    })
+    .filter((r): r is Reminder => r !== null);
 
   // Pre-trial questionnaire reminders — trial is tomorrow and the
   // questionnaire hasn't already gone out for it.

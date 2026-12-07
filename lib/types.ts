@@ -513,3 +513,37 @@ export interface MileageTrip {
   miles: number;
   created_at: string;
 }
+
+/** One question on a stylist's preview questionnaire. */
+export interface QuestionnaireQuestion {
+  id: string;
+  type: "short" | "long" | "choice" | "multi" | "yesno";
+  label: string;
+  /** For choice / multi. */
+  options?: string[];
+  required?: boolean;
+}
+
+export interface Questionnaire {
+  id: string;
+  studio_id: string;
+  name: string;
+  intro: string | null;
+  questions: QuestionnaireQuestion[];
+  is_default: boolean;
+  created_at: string;
+}
+
+/** A questionnaire as sent to one bride (questions are copied at send time). */
+export interface QuestionnaireResponse {
+  id: string;
+  studio_id: string;
+  booking_id: string;
+  questionnaire_id: string | null;
+  name: string;
+  intro: string | null;
+  questions: QuestionnaireQuestion[];
+  answers: Record<string, string | string[]> | null;
+  sent_at: string;
+  submitted_at: string | null;
+}
