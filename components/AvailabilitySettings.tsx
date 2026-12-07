@@ -46,14 +46,20 @@ export default function AvailabilitySettings() {
     if (!studioId) return;
     const patch = { availability_public: nextOn, availability_note: note.trim() || null, availability_show_stylists: nextShow };
     const { data: existing } = await supabase.from("studio_settings").select("studio_id").eq("studio_id", studioId).maybeSingle();
-    const { error } = existing
-      ? await supabase.from("studio_settings").update(patch).eq("studio_id", studioId)
-      : await supabase.from("studio_settings").insert({ studio_id: studioId, ...patch });
-    setMsg(
-      error
-        ? { kind: "error", text: "Couldn't save. Make sure the availability SQL has been run in Supabase." }
-        : { kind: "ok", text: "Saved." }
-    );
+    const { data: saved, error } = existing
+      ? await supabase.from("studio_settings").update(patch).eq("studio_id", studioId).select("availability_public")
+      : await supabase.from("studio_settings").insert({ studio_id: studioId, ...patch }).select("availability_public");
+    if (error || !saved || saved.length === 0) {
+      setMsg({
+        kind: "error",
+        text: `Couldn't save${error ? `: ${error.message}` : " (nothing was updated)"}. Make sure the availability SQL has been run in Supabase.`,
+      });
+      return;
+    }
+    setMsg({
+      kind: "ok",
+      text: saved[0].availability_public ? "Saved. Your public page is ON." : "Saved. Your public page is OFF.",
+    });
   }
 
   async function addBlocks() {
