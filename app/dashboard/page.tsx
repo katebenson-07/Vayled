@@ -34,6 +34,7 @@ const ACTIVITY_GLYPH: Record<InboxItem["type"], string> = {
   payment: "$",
   inquiry: "·",
   trial: "✓",
+  quote: "✉",
 };
 
 function titleCase(s: string) {
