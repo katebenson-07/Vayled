@@ -160,7 +160,7 @@ export default function ContractSettings() {
           <input className={inputCls} value={d.signature_name} onChange={(e) => set("signature_name", e.target.value)} placeholder="Kate Benson" />
         </Field>
         <div className="border border-charcoal/15 bg-ivory px-6 py-5">
-          <p className="font-script text-4xl text-charcoal min-h-[2.5rem]">{d.signature_name || "Your signature"}</p>
+          <p className="font-signature text-6xl text-charcoal min-h-[4rem] leading-none">{d.signature_name || "Your signature"}</p>
           <div className="border-t border-charcoal/40 mt-2 pt-1 text-[10px] uppercase tracking-[0.2em] text-charcoal/50">
             Stylist signature
           </div>

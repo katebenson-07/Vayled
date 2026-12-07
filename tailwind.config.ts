@@ -33,6 +33,7 @@ const config: Config = {
         sans: ["var(--font-sans)", "Arial", "sans-serif"],
         script: ["var(--font-sans)", "Arial", "sans-serif"],
         heading: ["var(--font-sans)", "Arial", "sans-serif"],
+        signature: ["var(--font-signature)", "cursive"],
         logo: ["var(--font-display)", "Arial", "sans-serif"],
         display: ["var(--font-display)", "Arial", "sans-serif"],
         tagline: ["var(--font-sans)", "Arial", "sans-serif"],

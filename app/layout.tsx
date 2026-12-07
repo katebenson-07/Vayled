@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Montserrat } from "next/font/google";
+import { Hanken_Grotesk, Montserrat, Mrs_Saint_Delafield } from "next/font/google";
 import "./globals.css";
 import NativeBridge from "@/components/NativeBridge";
 
@@ -20,6 +20,14 @@ const montserrat = Montserrat({
   subsets: ["latin"],
   weight: ["500", "600"],
   variable: "--font-display",
+  display: "swap",
+});
+
+// Handwritten signature, used only for signature lines on contracts.
+const signature = Mrs_Saint_Delafield({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-signature",
   display: "swap",
 });
 
@@ -49,7 +57,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${hanken.variable} ${montserrat.variable}`}>
+    <html lang="en" className={`${hanken.variable} ${montserrat.variable} ${signature.variable}`}>
       <body>
         {children}
         <NativeBridge />

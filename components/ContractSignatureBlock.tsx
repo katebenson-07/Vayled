@@ -24,7 +24,7 @@ export default function ContractSignatureBlock({
         </div>
         <div>
           <div className="border-b border-charcoal/30 h-10 flex items-end">
-            {stylistSignature && <span className="font-script text-3xl leading-none pb-1">{stylistSignature}</span>}
+            {stylistSignature && <span className="font-signature text-5xl leading-none pb-1">{stylistSignature}</span>}
           </div>
           <p className="text-[10px] uppercase tracking-wide text-charcoal/40 mt-1">Hair stylist signature</p>
         </div>

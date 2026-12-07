@@ -221,9 +221,9 @@ export default function QuotePage() {
 
         <section className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
           <div>
-            <div className="border-b border-charcoal/40 h-14 flex items-end">
+            <div className="border-b border-charcoal/40 h-20 flex items-end">
               {s.stylist_signature?.name && (
-                <span className="font-script text-4xl leading-none pb-1">{s.stylist_signature.name}</span>
+                <span className="font-signature text-6xl leading-none">{s.stylist_signature.name}</span>
               )}
             </div>
             <p className="text-[9px] uppercase tracking-[0.25em] text-charcoal/50 mt-1.5">
@@ -232,9 +232,9 @@ export default function QuotePage() {
             </p>
           </div>
           <div>
-            <div className="border-b border-charcoal/40 h-14 flex items-end">
+            <div className="border-b border-charcoal/40 h-20 flex items-end">
               {quote.status === "accepted" && quote.signed_name && (
-                <span className="font-script text-4xl leading-none pb-1">{quote.signed_name}</span>
+                <span className="font-signature text-6xl leading-none">{quote.signed_name}</span>
               )}
             </div>
             <p className="text-[9px] uppercase tracking-[0.25em] text-charcoal/50 mt-1.5">
