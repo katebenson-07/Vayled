@@ -11,10 +11,9 @@ const LEAD_LABEL_RE = /^([A-Z][A-Za-z &'-]{2,40}):\s*(.+)$/;
 
 export function ContractSectionHeading({ numeral, title }: { numeral: string; title: string }) {
   return (
-    <div className="flex items-baseline gap-4 pt-5 mt-3 border-t border-charcoal/10 first:border-t-0 first:mt-0 first:pt-0">
-      <span className="font-heading text-base text-gold shrink-0">{numeral}.</span>
-      <h2 className="font-heading text-base text-charcoal tracking-wide shrink-0 whitespace-nowrap">{title}</h2>
-      <span className="flex-1 border-b border-charcoal/20" />
+    <div className="flex items-baseline gap-3 pt-8 mt-2 mb-3 first:pt-0 first:mt-0 border-b border-charcoal/25 pb-2">
+      <span className="font-heading text-sm text-gold shrink-0">{numeral}.</span>
+      <h2 className="font-heading text-sm uppercase tracking-[0.18em] text-charcoal">{title}</h2>
     </div>
   );
 }
@@ -109,13 +108,13 @@ export default function ContractDocument({ text }: { text: string }) {
           inPaymentTable = false;
         }
         rendered.push(
-          <ul key={i} className="space-y-1.5 text-sm leading-relaxed text-charcoal/90">
+          <ul key={i} className="space-y-2 font-serif text-[15px] leading-7 text-charcoal/90 pl-1">
             {normalItems.map((item, j) => {
               const checkbox = item.startsWith("[ ] ");
               const body = checkbox ? item.slice(4) : item;
               return (
                 <li key={j} className="flex gap-2">
-                  <span className="text-gold shrink-0 mt-0.5">{checkbox ? "☐" : "◆"}</span>
+                  <span className="text-charcoal/50 shrink-0">{checkbox ? "☐" : "–"}</span>
                   <span>{renderInline(body, `${i}-${j}`)}</span>
                 </li>
               );
@@ -133,10 +132,10 @@ export default function ContractDocument({ text }: { text: string }) {
 
     const leadMatch = LEAD_LABEL_RE.exec(block.text);
     rendered.push(
-      <p key={i} className="text-sm leading-relaxed text-charcoal/90">
+      <p key={i} className="font-serif text-[15px] leading-7 text-charcoal/90 text-justify">
         {leadMatch ? (
           <>
-            <span className="font-medium text-charcoal">{leadMatch[1]}: </span>
+            <span className="font-semibold text-charcoal">{leadMatch[1]}: </span>
             {renderInline(leadMatch[2], `${i}`)}
           </>
         ) : (
@@ -150,14 +149,14 @@ export default function ContractDocument({ text }: { text: string }) {
     rendered.push(renderPaymentTable(paymentRows.splice(0), "pay-end"));
   }
 
-  return <div className="space-y-4">{rendered}</div>;
+  return <div className="space-y-3">{rendered}</div>;
 }
 
 function renderPaymentTable(rows: { label: string; amount: string; sublabel?: string }[], key: string) {
   return (
-    <div key={key} className="border border-charcoal/15 rounded-md divide-y divide-charcoal/10 overflow-hidden">
+    <div key={key} className="border-y border-charcoal/30 divide-y divide-charcoal/10 my-2">
       {rows.map((row, i) => (
-        <div key={i} className="flex items-center justify-between px-4 py-3">
+        <div key={i} className="flex items-center justify-between py-2.5">
           <div>
             <p className="text-sm text-charcoal">{row.label}</p>
             {row.sublabel && (

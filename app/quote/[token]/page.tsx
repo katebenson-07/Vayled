@@ -116,14 +116,15 @@ export default function QuotePage() {
   return (
     <main className="min-h-screen bg-ivory text-charcoal">
       <div className="max-w-3xl mx-auto px-5 py-10 space-y-8">
-        <div className="text-center space-y-2">
-          <p className="text-xs uppercase tracking-[0.25em] text-charcoal/60">{s.studio_name}</p>
-          <h1 className="font-script text-4xl md:text-5xl">Your quote &amp; contract</h1>
-          <p className="text-charcoal/60 text-sm">
-            Prepared for {s.bride_name}
-            {dateText ? ` · ${dateText}` : ""}
-            {s.venue ? ` · ${s.venue}` : ""}
-          </p>
+        <div className="text-center">
+          <p className="font-script text-5xl md:text-6xl leading-none">{s.studio_name}</p>
+          <p className="text-[11px] uppercase tracking-[0.3em] text-charcoal/50 mt-3">Bridal Hair &amp; Makeup</p>
+          <div className="flex items-center gap-3 max-w-xs mx-auto my-5">
+            <span className="flex-1 h-px bg-charcoal/25" />
+            <span className="text-gold text-xs">&#9670;</span>
+            <span className="flex-1 h-px bg-charcoal/25" />
+          </div>
+          <p className="text-[11px] uppercase tracking-[0.3em] text-gold">Quote &amp; Service Agreement</p>
         </div>
 
         {quote.status === "accepted" && (
@@ -149,45 +150,66 @@ export default function QuotePage() {
           </div>
         )}
 
-        <section className="bg-white border border-charcoal/10 rounded-xl p-6">
-          <h2 className="font-serif text-lg mb-4">Your quote</h2>
+        <article className="bg-white border border-charcoal/15 shadow-sm px-6 md:px-14 py-10 md:py-14">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-5 pb-8 mb-8 border-b border-charcoal/25">
+            {[
+              ["Client", s.bride_name],
+              ["Wedding date", dateText ?? "To be confirmed"],
+              ["Venue", s.venue || "To be confirmed"],
+              ["Hair & makeup artist", s.studio_name],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-charcoal/45 mb-1">{label}</p>
+                <p className="font-serif text-[15px] pb-1.5 border-b border-charcoal/15">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          <h2 className="font-heading text-sm uppercase tracking-[0.18em] pb-2 mb-4 border-b border-charcoal/25">
+            Services &amp; Investment
+          </h2>
           {s.items && s.items.length > 0 && (
-            <div className="divide-y divide-charcoal/10 text-sm mb-4 pb-2 border-b border-charcoal/20">
-              {s.items.map((it, i) => (
-                <div key={i} className="flex justify-between py-2">
-                  <span>
-                    {it.description}
-                    {it.qty !== 1 && <span className="text-charcoal/50"> × {it.qty}</span>}
-                  </span>
-                  <span>{money(it.qty * it.rate)}</span>
-                </div>
-              ))}
-            </div>
+            <table className="w-full font-serif text-[15px] mb-4">
+              <thead>
+                <tr className="text-[10px] uppercase tracking-[0.2em] text-charcoal/45 text-left">
+                  <th className="font-normal pb-2">Description</th>
+                  <th className="font-normal pb-2 text-center w-16">Qty</th>
+                  <th className="font-normal pb-2 text-right w-28">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-charcoal/10">
+                {s.items.map((it, i) => (
+                  <tr key={i}>
+                    <td className="py-2.5 pr-3">{it.description}</td>
+                    <td className="py-2.5 text-center text-charcoal/60">{it.qty}</td>
+                    <td className="py-2.5 text-right">{money(it.qty * it.rate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
-          <div className="divide-y divide-charcoal/10 text-sm">
-            <div className="flex justify-between py-2">
+          <div className="ml-auto max-w-xs font-serif text-[15px] border-t border-charcoal/30 pt-3 space-y-1.5">
+            <div className="flex justify-between font-semibold">
               <span>Total</span>
-              <span className="font-medium">{money(s.total)}</span>
+              <span>{money(s.total)}</span>
             </div>
-            <div className="flex justify-between py-2">
-              <span>Deposit to reserve your date</span>
-              <span className="font-medium">{money(s.deposit)}</span>
+            <div className="flex justify-between text-charcoal/80">
+              <span>Deposit to reserve date</span>
+              <span>{money(s.deposit)}</span>
             </div>
-            <div className="flex justify-between py-2">
+            <div className="flex justify-between text-charcoal/80">
               <span>Remaining balance</span>
-              <span className="font-medium">{money(s.balance)}</span>
+              <span>{money(s.balance)}</span>
             </div>
           </div>
           {quote.message && (
-            <p className="mt-5 text-sm text-charcoal/80 whitespace-pre-line border-t border-charcoal/10 pt-4">
+            <p className="mt-6 font-serif italic text-[15px] leading-7 text-charcoal/80 whitespace-pre-line border-t border-charcoal/10 pt-5">
               {quote.message}
             </p>
           )}
-        </section>
 
-        <section className="bg-white border border-charcoal/10 rounded-xl p-6 md:p-10">
-          <h2 className="font-serif text-lg mb-5">Contract</h2>
-          <div className="space-y-2">
+          <div className="mt-12 space-y-1">
+            <p className="text-center text-[11px] uppercase tracking-[0.3em] text-gold mb-6">Terms &amp; Conditions</p>
             {s.sections.map((section, i) => (
               <div key={i}>
                 <ContractSectionHeading numeral={toRoman(i + 1)} title={section.heading} />
@@ -195,11 +217,11 @@ export default function QuotePage() {
               </div>
             ))}
           </div>
-        </section>
+        </article>
 
         {quote.status === "sent" && (
-          <section id="answer" className="bg-white border border-charcoal/10 rounded-xl p-6 space-y-5">
-            <h2 className="font-serif text-lg">Your answer</h2>
+          <section id="answer" className="bg-white border border-charcoal/15 shadow-sm px-6 md:px-14 py-8 space-y-5">
+            <h2 className="font-heading text-sm uppercase tracking-[0.18em] pb-2 border-b border-charcoal/25">Acceptance &amp; Signature</h2>
 
             {!declining ? (
               <>
