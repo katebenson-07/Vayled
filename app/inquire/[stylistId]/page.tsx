@@ -40,6 +40,7 @@ export default function PublicInquiryPage() {
     preferred_contact_method: "",
     message: "",
   });
+  const [services, setServices] = useState({ bride_hair: false, bride_makeup: false, party_hair: "", party_makeup: "" });
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +138,13 @@ export default function PublicInquiryPage() {
       return;
     }
 
-    const { error: bookingError } = await supabase.from("bookings").insert({
+    const inquiry_details = {
+      bride_hair: services.bride_hair,
+      bride_makeup: services.bride_makeup,
+      party_hair: parseInt(services.party_hair, 10) || 0,
+      party_makeup: parseInt(services.party_makeup, 10) || 0,
+    };
+    const baseBooking = {
       stylist_id: stylistId,
       client_id: clientId,
       status: "inquiry",
@@ -145,7 +152,12 @@ export default function PublicInquiryPage() {
       deposit_amount: 0,
       deposit_paid: false,
       location: form.getting_ready_location || null,
-    });
+    };
+    let { error: bookingError } = await supabase.from("bookings").insert({ ...baseBooking, inquiry_details });
+    if (bookingError && /inquiry_details/i.test(bookingError.message)) {
+      // Column not added to the database yet: save without it.
+      ({ error: bookingError } = await supabase.from("bookings").insert(baseBooking));
+    }
 
     setSubmitting(false);
     if (bookingError) {
@@ -233,6 +245,52 @@ export default function PublicInquiryPage() {
                 )}
               </div>
             )}
+
+            <div>
+              <label className="block text-sm mb-2">What would you like?</label>
+              <div className="flex flex-wrap gap-4 mb-3 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={services.bride_hair}
+                    onChange={(e) => setServices({ ...services, bride_hair: e.target.checked })}
+                  />
+                  Bridal hair
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={services.bride_makeup}
+                    onChange={(e) => setServices({ ...services, bride_makeup: e.target.checked })}
+                  />
+                  Bridal makeup
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-charcoal/60 mb-1">Others needing hair</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                    placeholder="Bridesmaids, family..."
+                    value={services.party_hair}
+                    onChange={(e) => setServices({ ...services, party_hair: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-charcoal/60 mb-1">Others needing makeup</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                    placeholder="Bridesmaids, family..."
+                    value={services.party_makeup}
+                    onChange={(e) => setServices({ ...services, party_makeup: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
 
             {settings.ask_venue && (
               <div>

@@ -19,6 +19,8 @@ export type BookingStatus = "inquiry" | "booked" | "completed" | "cancelled" | "
 
 export interface Booking {
   id: string;
+  /** Services the bride picked on the public inquiry form. */
+  inquiry_details?: import("@/lib/inquiryPrefill").InquiryDetails | null;
   stylist_id: string;
   client_id: string;
   status: BookingStatus;

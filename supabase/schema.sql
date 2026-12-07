@@ -1649,3 +1649,6 @@ begin
 end;
 $$;
 grant execute on function public.submit_questionnaire(uuid, jsonb) to anon, authenticated;
+
+-- Inquiry form: services the bride picked, used to pre-fill the quote.
+alter table bookings add column if not exists inquiry_details jsonb;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client } from "@/lib/types";
+import { summarizeInquiry } from "@/lib/inquiryPrefill";
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO } from "date-fns";
 
 type BookingWithClient = Booking & { clients: Client | null };
@@ -102,6 +103,9 @@ function InquiriesContent() {
                       "No wedding date set"
                     )}
                   </p>
+                  {summarizeInquiry(b.inquiry_details) && (
+                    <p className="text-xs text-charcoal/70 mt-1.5">Wants: {summarizeInquiry(b.inquiry_details)}</p>
+                  )}
                   {(b.clients?.venue || b.clients?.referral_source) && (
                     <p className="text-xs text-charcoal/50 mt-1.5 flex items-center gap-2 flex-wrap">
                       {b.clients?.venue && <span>{b.clients.venue}</span>}
@@ -125,6 +129,12 @@ function InquiriesContent() {
                       Call
                     </a>
                   )}
+                  <Link
+                    href={`/contracts/${b.id}`}
+                    className="border border-charcoal/20 rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-ivory"
+                  >
+                    Send quote &amp; contract
+                  </Link>
                   <button
                     onClick={() => convertToProject(b.id)}
                     className="bg-charcoal text-ivory rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-charcoal/90"

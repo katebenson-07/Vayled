@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
@@ -21,6 +21,7 @@ import {
   ServiceCatalogItem,
 } from "@/lib/types";
 import { lineItemsSubtotal, round2 } from "@/lib/invoice";
+import { buildItemsFromInquiry, hasInquiryServices } from "@/lib/inquiryPrefill";
 import { buildMergeContext, applyTemplateWithMarkers } from "@/lib/merge";
 import { toRoman, parseLegacyBody } from "@/lib/contractSections";
 import { brandedEmail, emailButton, emailParagraph, emailRows, emailSectionTitle } from "@/lib/emailHtml";
@@ -120,6 +121,19 @@ function ContractContent() {
       setDepositInput(booking.deposit_amount != null ? String(booking.deposit_amount) : "");
     }
   }, [client, booking]);
+
+  // Quote starts pre-filled from what she picked on the inquiry form, using
+  // the stylist's own service list and prices. Everything stays editable.
+  const prefillTried = useRef(false);
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (loading || !booking || prefillTried.current) return;
+    prefillTried.current = true;
+    if ((booking.invoice_line_items ?? []).length > 0) return;
+    if (!hasInquiryServices(booking.inquiry_details)) return;
+    setItems(buildItemsFromInquiry(booking.inquiry_details!, catalog));
+    setPrefilled(true);
+  }, [loading, booking, catalog]);
 
   async function markSent() {
     if (!booking) return;
@@ -507,6 +521,12 @@ function ContractContent() {
         </p>
         <div className="bg-ivory border border-charcoal/10 rounded-lg p-4 mb-4 text-sm">
           <p className="text-[11px] uppercase tracking-[0.16em] text-charcoal/50 mb-2">Services in this quote</p>
+          {prefilled && (
+            <p className="text-xs text-charcoal bg-beige/30 border border-gold/30 rounded-md px-3 py-2 mb-3">
+              Filled in from what {client?.bride_name?.split(" ")[0] || "she"} picked on her inquiry. Check the services and
+              prices, change anything, then click Save services.
+            </p>
+          )}
           {items.length === 0 && (
             <p className="text-charcoal/60 mb-2">No services yet. Add what {client?.bride_name || "the bride"} is booking below.</p>
           )}
