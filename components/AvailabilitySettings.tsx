@@ -12,6 +12,7 @@ export default function AvailabilitySettings() {
   const [studioId, setStudioId] = useState<string | null>(null);
   const [on, setOn] = useState(false);
   const [note, setNote] = useState("");
+  const [showStylists, setShowStylists] = useState(false);
   const [loading, setLoading] = useState(true);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [days, setDays] = useState<string[]>([]);
@@ -26,11 +27,12 @@ export default function AvailabilitySettings() {
       if (uid) {
         const { data } = await supabase
           .from("studio_settings")
-          .select("availability_public, availability_note")
+          .select("availability_public, availability_note, availability_show_stylists")
           .eq("studio_id", uid)
           .maybeSingle();
         setOn(Boolean(data?.availability_public));
         setNote(data?.availability_note ?? "");
+        setShowStylists(Boolean(data?.availability_show_stylists));
         const { data: b } = await supabase.from("studio_blocked_dates").select("*").order("start_date");
         setBlocks((b as Block[]) ?? []);
       }
@@ -40,9 +42,9 @@ export default function AvailabilitySettings() {
 
   const link = studioId && typeof window !== "undefined" ? `${window.location.origin}/availability/${studioId}` : "";
 
-  async function save(nextOn = on) {
+  async function save(nextOn = on, nextShow = showStylists) {
     if (!studioId) return;
-    const patch = { availability_public: nextOn, availability_note: note.trim() || null };
+    const patch = { availability_public: nextOn, availability_note: note.trim() || null, availability_show_stylists: nextShow };
     const { data: existing } = await supabase.from("studio_settings").select("studio_id").eq("studio_id", studioId).maybeSingle();
     const { error } = existing
       ? await supabase.from("studio_settings").update(patch).eq("studio_id", studioId)
@@ -102,6 +104,25 @@ export default function AvailabilitySettings() {
           }}
         />
         Turn on my public availability page
+      </label>
+
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={showStylists}
+          onChange={(e) => {
+            setShowStylists(e.target.checked);
+            save(on, e.target.checked);
+          }}
+        />
+        <span>
+          Let brides choose a stylist
+          <span className="block text-xs text-charcoal/50">
+            Adds a dropdown with each active stylist&apos;s name. Her dates close when she has a booked wedding or her own
+            time off (Stylists &gt; Time off), plus any dates you block below.
+          </span>
+        </span>
       </label>
 
       <label className="block text-sm">

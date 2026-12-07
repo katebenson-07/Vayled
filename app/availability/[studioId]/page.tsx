@@ -26,7 +26,9 @@ export default function PublicAvailabilityPage() {
   const [state, setState] = useState<"loading" | "ready" | "off">("loading");
   const [studioName, setStudioName] = useState("");
   const [note, setNote] = useState<string | null>(null);
-  const [taken, setTaken] = useState<Set<string>>(new Set());
+  const [allTaken, setAllTaken] = useState<string[]>([]);
+  const [people, setPeople] = useState<{ id: string; name: string; taken: string[] }[]>([]);
+  const [who, setWho] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const today = startOfDay(new Date());
   const lastMonth = startOfMonth(addMonths(today, MAX_MONTHS_AHEAD));
@@ -40,14 +42,18 @@ export default function PublicAvailabilityPage() {
         setState("off");
         return;
       }
-      const d = data as { studio_name: string | null; note: string | null; taken: string[] };
+      const d = data as { studio_name: string | null; note: string | null; taken: string[]; stylists?: { id: string; name: string; taken: string[] }[] };
       setStudioName(d.studio_name || "");
       setNote(d.note);
-      setTaken(new Set(d.taken));
+      setAllTaken(d.taken);
+      setPeople(d.stylists ?? []);
       setState("ready");
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studioId]);
+
+  const taken = useMemo(() => new Set(who ? people.find((p) => p.id === who)?.taken ?? [] : allTaken), [who, people, allTaken]);
+  const whoName = who ? people.find((p) => p.id === who)?.name : null;
 
   const days = useMemo(
     () => eachDayOfInterval({ start: startOfWeek(startOfMonth(month)), end: endOfWeek(endOfMonth(month)) }),
@@ -78,6 +84,27 @@ export default function PublicAvailabilityPage() {
 
         <div className="px-5 sm:px-10 py-8">
           {note && <p className="text-sm text-charcoal/70 text-center mb-6 whitespace-pre-line">{note}</p>}
+
+          {people.length > 0 && (
+            <label className="block mb-6 text-sm">
+              <span className="block text-[10px] uppercase tracking-[0.25em] text-charcoal/50 mb-1.5">Show availability for</span>
+              <select
+                value={who}
+                onChange={(e) => {
+                  setWho(e.target.value);
+                  setPicked(null);
+                }}
+                className="w-full border border-charcoal/25 px-3 py-2.5 bg-white focus:outline-none focus:border-wine"
+              >
+                <option value="">Anyone on the team</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="flex items-center justify-between mb-4">
             <button
@@ -149,7 +176,7 @@ export default function PublicAvailabilityPage() {
           <div className="mt-8 text-center">
             {picked ? (
               <>
-                <p className="font-serif text-lg mb-3">{format(new Date(picked + "T12:00:00"), "EEEE, MMMM d, yyyy")} is open.</p>
+                <p className="font-serif text-lg mb-3">{format(new Date(picked + "T12:00:00"), "EEEE, MMMM d, yyyy")} is open{whoName ? ` with ${whoName}` : ""}.</p>
                 <Link
                   href={`/inquire/${studioId}?date=${picked}`}
                   className="inline-block bg-wine text-ivory px-7 py-3 text-xs uppercase tracking-[0.2em] hover:bg-wine/90"
