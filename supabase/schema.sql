@@ -1675,3 +1675,85 @@ create policy "Studios manage their own stylist working hours" on stylist_workin
   using (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()))
   with check (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()));
 alter table studio_settings add column if not exists contract_details jsonb not null default '{}'::jsonb;
+-- Run once in the Supabase SQL editor. Creates the public availability calendar.
+
+-- (Same as availability-setup.sql; safe to run again.)
+create table if not exists stylist_working_hours (
+  id uuid primary key default gen_random_uuid(),
+  stylist_id uuid not null references stylists(id) on delete cascade,
+  day_of_week integer not null check (day_of_week between 0 and 6),
+  start_time time not null,
+  end_time time not null,
+  created_at timestamptz not null default now(),
+  unique (stylist_id, day_of_week),
+  check (start_time < end_time)
+);
+alter table stylist_working_hours enable row level security;
+drop policy if exists "Studios manage their own stylist working hours" on stylist_working_hours;
+create policy "Studios manage their own stylist working hours" on stylist_working_hours
+  for all to authenticated
+  using (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()))
+  with check (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()));
+
+-- Dates the stylist blocks herself (travel, vacation). Closes the date on the public calendar.
+create table if not exists studio_blocked_dates (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  start_date date not null,
+  end_date date not null,
+  reason text,
+  created_at timestamptz not null default now(),
+  check (start_date <= end_date)
+);
+alter table studio_blocked_dates enable row level security;
+drop policy if exists "Studios manage their own blocked dates" on studio_blocked_dates;
+create policy "Studios manage their own blocked dates" on studio_blocked_dates
+  for all to authenticated using (studio_id = auth.uid()) with check (studio_id = auth.uid());
+
+alter table studio_settings add column if not exists availability_public boolean not null default false;
+alter table studio_settings add column if not exists availability_note text;
+
+-- Returns ONLY which dates are taken. No names, no booking details.
+create or replace function get_public_availability(p_studio uuid, p_from date, p_to date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  s record;
+  n int;
+  taken jsonb;
+begin
+  select studio_name, availability_public, availability_note into s
+    from studio_settings where studio_id = p_studio;
+  if not found or not coalesce(s.availability_public, false) then
+    return null;
+  end if;
+  if p_to - p_from > 550 then p_to := p_from + 550; end if;
+
+  select greatest(count(*), 1) into n from stylists where studio_id = p_studio and active;
+
+  select coalesce(jsonb_agg(to_char(g.day, 'YYYY-MM-DD') order by g.day), '[]'::jsonb) into taken
+  from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') as g(day)
+  where exists (select 1 from studio_blocked_dates sb
+                 where sb.studio_id = p_studio and g.day::date between sb.start_date and sb.end_date)
+  or (
+    (select count(*) from stylists st
+       where st.studio_id = p_studio and st.active
+         and exists (select 1 from booking_stylists bs
+                       join bookings b on b.id = bs.booking_id
+                       join clients c on c.id = b.client_id
+                      where bs.stylist_id = st.id and b.status = 'booked' and c.wedding_date = g.day::date))
+    +
+    (select count(*) from bookings b
+       join clients c on c.id = b.client_id
+      where b.stylist_id = p_studio and b.status = 'booked' and c.wedding_date = g.day::date
+        and not exists (select 1 from booking_stylists bs where bs.booking_id = b.id))
+  ) >= n;
+
+  return jsonb_build_object('studio_name', s.studio_name, 'note', s.availability_note, 'taken', taken);
+end;
+$$;
+
+grant execute on function get_public_availability(uuid, date, date) to anon, authenticated;

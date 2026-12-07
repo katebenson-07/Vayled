@@ -48,6 +48,12 @@ export default function PublicInquiryPage() {
   const [company, setCompany] = useState(""); // honeypot — real visitors never see or fill this
   const [loadedAt] = useState(() => Date.now());
 
+  // Arriving from the public availability calendar: prefill the date she picked.
+  useEffect(() => {
+    const d = new URLSearchParams(window.location.search).get("date");
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setForm((f) => ({ ...f, wedding_date: d }));
+  }, []);
+
   useEffect(() => {
     async function loadSettings() {
       const { data } = await supabase

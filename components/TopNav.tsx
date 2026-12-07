@@ -34,6 +34,7 @@ const MAIN_ITEMS: (NavLink | NavGroup)[] = [
       { href: "/analytics", label: "Analytics" },
       { href: "/expenses", label: "Expenses" },
       { href: "/stylists", label: "Stylists" },
+      { href: "/availability", label: "Availability" },
       { href: "/payroll", label: "Payroll" },
     ],
   },
