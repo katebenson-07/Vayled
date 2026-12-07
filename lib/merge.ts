@@ -34,10 +34,15 @@ export function buildMergeContext(
   };
 }
 
+// Matches {{field}} and also stray extra braces ({{{field}}}) or spaces.
+const FIELD_RE = /\{{2,}\s*([a-zA-Z_]+)\s*\}{2,}/g;
+// Anything else wrapped in double braces (for example a name typed in by hand): keep the words, drop the braces.
+const STRAY_RE = /\{{2,}\s*([^{}]+?)\s*\}{2,}/g;
+
 export function applyTemplate(template: string, context: Record<string, string>): string {
-  return template.replace(/{{\s*([a-zA-Z_]+)\s*}}/g, (match, key) => {
-    return key in context ? context[key] : match;
-  });
+  return template
+    .replace(FIELD_RE, (match, key) => (key in context ? context[key] : match))
+    .replace(STRAY_RE, (_m, inner) => inner);
 }
 
 // Invisible control characters (STX/ETX) used to mark which spans of text
@@ -49,9 +54,9 @@ const FIELD_END = "";
 const FIELD_MARKER_RE = new RegExp(`[${FIELD_START}${FIELD_END}]`, "g");
 
 export function applyTemplateWithMarkers(template: string, context: Record<string, string>): string {
-  return template.replace(/{{\s*([a-zA-Z_]+)\s*}}/g, (match, key) => {
-    return key in context ? `${FIELD_START}${context[key]}${FIELD_END}` : match;
-  });
+  return template
+    .replace(FIELD_RE, (match, key) => (key in context ? `${FIELD_START}${context[key]}${FIELD_END}` : match))
+    .replace(STRAY_RE, (_m, inner) => `${FIELD_START}${inner}${FIELD_END}`);
 }
 
 export function stripFieldMarkers(text: string): string {
