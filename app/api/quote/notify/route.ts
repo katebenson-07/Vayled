@@ -23,17 +23,24 @@ export async function POST(req: NextRequest) {
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const resendKey = process.env.RESEND_API_KEY;
-  if (!serviceKey || !resendKey) return NextResponse.json({ ok: false, skipped: "not_configured" });
+  if (!serviceKey || !resendKey) {
+    console.error("quote/notify skipped: missing", !serviceKey ? "SUPABASE_SERVICE_ROLE_KEY" : "RESEND_API_KEY");
+    return NextResponse.json({ ok: false, skipped: "not_configured" });
+  }
 
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL as string, serviceKey);
   const { data: q } = await db.from("quotes").select("*").eq("token", token).maybeSingle();
   if (!q || (q.status !== "accepted" && q.status !== "declined") || q.notified_at) {
+    console.warn("quote/notify skipped: nothing to send", { found: !!q, status: q?.status, notified: !!q?.notified_at });
     return NextResponse.json({ ok: true, skipped: "nothing_to_send" });
   }
 
   const { data: userRes } = await db.auth.admin.getUserById(q.studio_id);
   const studioEmail = userRes?.user?.email;
-  if (!studioEmail) return NextResponse.json({ ok: false, skipped: "no_studio_email" });
+  if (!studioEmail) {
+    console.error("quote/notify skipped: no studio email for", q.studio_id);
+    return NextResponse.json({ ok: false, skipped: "no_studio_email" });
+  }
 
   const snap = (q.snapshot ?? {}) as {
     bride_name?: string;
@@ -75,7 +82,10 @@ ${lines.map((l) => `<p>${esc(l)}</p>`).join("")}
       html,
     }),
   });
-  if (!res.ok) return NextResponse.json({ ok: false, error: "Email failed." }, { status: 502 });
+  if (!res.ok) {
+    console.error("quote/notify Resend error:", res.status, await res.text());
+    return NextResponse.json({ ok: false, error: "Email failed." }, { status: 502 });
+  }
 
   await db.from("quotes").update({ notified_at: new Date().toISOString() }).eq("id", q.id);
   return NextResponse.json({ ok: true });

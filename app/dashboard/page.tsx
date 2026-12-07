@@ -56,6 +56,9 @@ function DashboardContent() {
   const [sentEmails, setSentEmails] = useState<SentEmail[]>([]);
   const [studioContactEmail, setStudioContactEmail] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [quoteAnswers, setQuoteAnswers] = useState<
+    { booking_id: string; status: string; decline_reason: string | null; sent_at: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -101,6 +104,13 @@ function DashboardContent() {
       setTrials((trialData as TrialWithClient[]) ?? []);
       setActivity(inboxItems.slice(0, 4));
       setSentEmails((sentEmailData as SentEmail[]) ?? []);
+
+      const { data: quoteData } = await supabase
+        .from("quotes")
+        .select("booking_id, status, decline_reason, sent_at")
+        .neq("status", "withdrawn")
+        .order("sent_at", { ascending: true });
+      setQuoteAnswers((quoteData as typeof quoteAnswers) ?? []);
 
       // Seeded lazily (same defaults as the Emails page) so reminder "Send"
       // buttons always have a template to look up, even if this is the first
@@ -324,7 +334,29 @@ function DashboardContent() {
       onSend: () => t.bookings && sendReminderEmail(t.bookings, "Preview prep questionnaire"),
     }));
 
-  const reminders = [...questionnaireReminders, ...invoiceReminders, ...trialBookingReminders];
+  // Answers to quotes on inquiries that haven't been booked yet: shown here so a
+  // decline or acceptance never depends on the notification email arriving.
+  const latestQuote: Record<string, (typeof quoteAnswers)[number]> = {};
+  for (const q of quoteAnswers) latestQuote[q.booking_id] = q;
+  const quoteReminders: Reminder[] = bookings
+    .filter((b) => b.status === "inquiry" && latestQuote[b.id] && latestQuote[b.id].status !== "sent")
+    .map((b): Reminder => {
+      const q = latestQuote[b.id];
+      const declined = q.status === "declined";
+      return {
+        id: `quote-${b.id}`,
+        name: b.clients?.bride_name ?? "Unknown",
+        message: declined
+          ? `Declined her quote${q.decline_reason ? `: "${q.decline_reason}"` : ""}`
+          : "Accepted her quote. Convert her to a project",
+        urgent: declined,
+        kind: "link" as const,
+        href: "/inquiries",
+        actionLabel: declined ? "Review" : "Convert",
+      };
+    });
+
+  const reminders = [...quoteReminders, ...questionnaireReminders, ...invoiceReminders, ...trialBookingReminders];
 
   type FeedRow = {
     id: string;

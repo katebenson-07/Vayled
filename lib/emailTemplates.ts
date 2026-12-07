@@ -102,6 +102,19 @@ See you soon!
 {{studio_name}}`,
   },
   {
+    name: "Quote declined follow-up",
+    subject: "Thank you, {{bride_name}}",
+    body: `Hi {{bride_name}},
+
+Thank you so much for considering {{studio_name}} for your wedding. I completely understand that it wasn't the right fit.
+
+If you're open to it, I would love to know what made the difference (price, timing, style, or something else). It helps me get better, and if it was the quote I'm happy to look at other options that might work for you, like adjusting services.
+
+Either way, I'm wishing you the most beautiful wedding day!
+
+{{studio_name}}`,
+  },
+  {
     name: "Preview prep questionnaire",
     subject: "A few quick questions before your preview",
     body: `Hi {{bride_name}},

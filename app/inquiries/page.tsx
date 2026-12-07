@@ -9,10 +9,19 @@ import { summarizeInquiry } from "@/lib/inquiryPrefill";
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO } from "date-fns";
 
 type BookingWithClient = Booking & { clients: Client | null };
+type QuoteInfo = {
+  booking_id: string;
+  status: "sent" | "accepted" | "declined" | "withdrawn";
+  sent_at: string;
+  responded_at: string | null;
+  decline_reason: string | null;
+  signed_name: string | null;
+};
 
 function InquiriesContent() {
   const [inquiries, setInquiries] = useState<BookingWithClient[]>([]);
   const [loading, setLoading] = useState(true);
+  const [quotes, setQuotes] = useState<Record<string, QuoteInfo>>({});
 
   async function load() {
     const { data } = await supabase.from("bookings").select("*, clients(*)").eq("status", "inquiry");
@@ -25,6 +34,15 @@ function InquiriesContent() {
       return dateA < dateB ? -1 : dateA > dateB ? 1 : 0;
     });
     setInquiries(sorted);
+    // Latest quote sent for each inquiry (so a decline or acceptance shows up here).
+    const { data: qData } = await supabase
+      .from("quotes")
+      .select("booking_id, status, sent_at, responded_at, decline_reason, signed_name")
+      .neq("status", "withdrawn")
+      .order("sent_at", { ascending: true });
+    const latest: Record<string, QuoteInfo> = {};
+    for (const q of (qData as QuoteInfo[]) ?? []) latest[q.booking_id] = q;
+    setQuotes(latest);
     setLoading(false);
   }
 
@@ -35,6 +53,14 @@ function InquiriesContent() {
   async function convertToProject(bookingId: string) {
     setInquiries(inquiries.filter((b) => b.id !== bookingId));
     const { error } = await supabase.from("bookings").update({ status: "booked" }).eq("id", bookingId);
+    if (error) load();
+  }
+
+  // Declined and no longer wanted: moves out of Inquiries into Projects > Cancelled.
+  async function closeInquiry(b: BookingWithClient) {
+    if (!window.confirm(`Close ${b.clients?.bride_name ?? "this inquiry"}? It moves to Cancelled under Projects.`)) return;
+    setInquiries((list) => list.filter((x) => x.id !== b.id));
+    const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", b.id);
     if (error) load();
   }
 
@@ -103,6 +129,28 @@ function InquiriesContent() {
                       "No wedding date set"
                     )}
                   </p>
+                  {quotes[b.id] && (
+                    <p
+                      className={`text-xs mt-1.5 inline-block rounded-full px-2.5 py-0.5 border ${
+                        quotes[b.id].status === "declined"
+                          ? "border-red-700/30 text-red-800 bg-red-50"
+                          : quotes[b.id].status === "accepted"
+                          ? "border-green-700/30 text-green-800 bg-green-50"
+                          : "border-charcoal/20 text-charcoal/70"
+                      }`}
+                    >
+                      {quotes[b.id].status === "declined"
+                        ? "Quote declined"
+                        : quotes[b.id].status === "accepted"
+                        ? `Quote accepted${quotes[b.id].signed_name ? ` by ${quotes[b.id].signed_name}` : ""}`
+                        : "Quote sent, waiting for her answer"}
+                    </p>
+                  )}
+                  {quotes[b.id]?.status === "declined" && (
+                    <p className="text-xs text-charcoal/70 mt-1.5">
+                      {quotes[b.id].decline_reason ? `Her note: "${quotes[b.id].decline_reason}"` : "She didn't leave a note."}
+                    </p>
+                  )}
                   {summarizeInquiry(b.inquiry_details) && (
                     <p className="text-xs text-charcoal/70 mt-1.5">Wants: {summarizeInquiry(b.inquiry_details)}</p>
                   )}
@@ -133,8 +181,20 @@ function InquiriesContent() {
                     href={`/contracts/${b.id}`}
                     className="border border-charcoal/20 rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-ivory"
                   >
-                    Send quote &amp; contract
+                    {quotes[b.id]?.status === "declined"
+                      ? "Send a new quote"
+                      : quotes[b.id]
+                      ? "View quote"
+                      : "Send quote & contract"}
                   </Link>
+                  {quotes[b.id]?.status === "declined" && (
+                    <button
+                      onClick={() => closeInquiry(b)}
+                      className="border border-red-200 text-red-700 rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-red-50"
+                    >
+                      Close inquiry
+                    </button>
+                  )}
                   <button
                     onClick={() => convertToProject(b.id)}
                     className="bg-charcoal text-ivory rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-charcoal/90"
