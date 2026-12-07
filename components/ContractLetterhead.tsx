@@ -27,27 +27,30 @@ export default function ContractLetterhead({
 }) {
   return (
     <div className="mb-8 print:mb-6">
-      <div className="text-center">
-        <p className="font-script text-5xl text-charcoal leading-none">{studioName}</p>
-        <p className="text-[11px] uppercase tracking-widest-lg text-charcoal/40 mt-3">Bridal Hair &amp; Makeup</p>
-        <div className="flex items-center gap-3 max-w-xs mx-auto my-4">
-          <span className="flex-1 h-px bg-charcoal/20" />
-          <span className="text-gold text-xs">&#9670;</span>
-          <span className="flex-1 h-px bg-charcoal/20" />
-        </div>
-        <p className="text-[11px] uppercase tracking-widest-lg text-gold">Bridal Contract</p>
-        <p className="text-sm text-charcoal/60 max-w-xl mx-auto mt-5 leading-relaxed">
-          This agreement is entered into between {studioName} (the &quot;Hair Stylist&quot;) and the Client named below,
-          and constitutes the entire agreement between both parties regarding the services described herein.
+      <div className="bg-wine text-center px-6 pt-10 pb-20">
+        <p className="font-script text-5xl text-[#F3E9DF] leading-none">{studioName}</p>
+        <p className="text-[10px] uppercase tracking-[0.35em] text-gold mt-4">Bridal Hair &amp; Makeup</p>
+        <p className="inline-block mt-6 border border-gold text-gold px-6 py-2 text-[11px] uppercase tracking-[0.3em]">
+          Service Agreement
         </p>
       </div>
-
-      <div className="grid grid-cols-2 gap-x-8 gap-y-5 bg-beige/15 border border-charcoal/10 rounded-md p-6 mt-6">
-        <Field label="Client name" value={brideName} placeholder="Bride's full name" />
-        <Field label="Wedding date" value={weddingDate} placeholder="Month DD, YYYY" />
-        <Field label="Venue" value={venue} placeholder="Venue name & city" />
-        <Field label="Hair stylist" value={studioName} placeholder="—" />
+      <div className="grid grid-cols-2 gap-3 -mt-12 mx-4 relative">
+        {[
+          ["Client", brideName || "Bride's full name"],
+          ["Wedding date", weddingDate || "Month DD, YYYY"],
+          ["Venue", venue || "Venue name & city"],
+          ["Hair & makeup artist", studioName],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-white border border-charcoal/10 border-t-2 border-t-gold px-4 py-3 shadow-[0_4px_14px_rgba(0,0,0,0.08)]">
+            <p className="text-[9px] uppercase tracking-[0.25em] text-gold mb-1">{label}</p>
+            <p className="font-serif text-[15px]">{value}</p>
+          </div>
+        ))}
       </div>
+      <p className="font-serif text-[15px] text-charcoal/70 text-center max-w-xl mx-auto mt-8 leading-7">
+        This agreement is entered into between {studioName} (the &quot;Hair Stylist&quot;) and the Client named above,
+        and constitutes the entire agreement between both parties regarding the services described herein.
+      </p>
     </div>
   );
 }

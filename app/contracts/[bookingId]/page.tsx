@@ -25,7 +25,7 @@ import { lineItemsSubtotal, round2 } from "@/lib/invoice";
 import { buildItemsFromInquiry, hasInquiryServices } from "@/lib/inquiryPrefill";
 import { buildMergeContext, applyTemplateWithMarkers } from "@/lib/merge";
 import { toRoman, parseLegacyBody } from "@/lib/contractSections";
-import { brandedEmail, emailButton, emailParagraph, emailRows, emailSectionTitle } from "@/lib/emailHtml";
+import { brandedEmail, emailButton, esc, emailParagraph, emailRows, emailSectionTitle } from "@/lib/emailHtml";
 import { format, parseISO } from "date-fns";
 
 interface SentQuote {
@@ -249,16 +249,25 @@ function ContractContent() {
       qty: Number(i.qty),
       rate: Number(i.rate),
     }));
+    const prepared = [
+      client.wedding_date ? format(parseISO(client.wedding_date), "MMMM d, yyyy") : null,
+      client.venue || null,
+    ]
+      .filter(Boolean)
+      .join("  ·  ");
     const html = brandedEmail({
       studioName: studioName || "Your Stylist",
-      heading: isRevised ? "Your Updated Quote & Contract" : "Your Quote & Contract",
+      heading: isRevised ? "Your Updated Quote" : "Your Quote & Agreement",
       bodyHtml:
-        emailParagraph(`Hi ${client.bride_name || "there"},`) +
+        (prepared
+          ? `<p style="font-family:Georgia,'Times New Roman',serif;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#8a817a;text-align:center;margin:0 0 26px">Prepared for ${esc(client.bride_name || "you")}<br><span style="letter-spacing:1px;text-transform:none;font-style:italic;font-size:13px">${esc(prepared)}</span></p>`
+          : "") +
+        emailParagraph(`Dear ${client.bride_name || "there"},`) +
         (quoteNote.trim() ? emailParagraph(quoteNote.trim()) : "") +
         emailParagraph(
-          `Here is your quote and contract from ${studio}. Read everything through, then accept and sign, or decline, right from the button below.`
+          `Thank you for considering ${studio} for your wedding. Below is your personalized quote. Your full service agreement is waiting for you online, where you can review every detail and accept or decline at your convenience.`
         ) +
-        emailSectionTitle("Your quote") +
+        emailSectionTitle("Your investment") +
         (quoteItems.length > 0
           ? emailRows(
               quoteItems.map((i) => ({
@@ -266,20 +275,21 @@ function ContractContent() {
                 sub: i.qty !== 1 ? `${i.qty} x ${money(i.rate)}` : undefined,
                 value: money(i.qty * i.rate),
               }))
-            ) + `<div style="height:10px"></div>`
+            ) + `<div style="height:12px"></div>`
           : "") +
         emailRows([
           { label: "Total", value: money(Number(booking.contract_total)), strong: true },
           { label: "Deposit to reserve your date", value: money(Number(booking.deposit_amount)) },
           { label: "Remaining balance", value: money(balanceDue) },
         ]) +
-        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 8px"><tr>
-<td style="background:#4D0E12;border-radius:4px"><a href="${link}?action=accept" style="display:inline-block;padding:14px 26px;color:#F8F9FA;font-family:Arial,Helvetica,sans-serif;font-size:14px;letter-spacing:1px;text-decoration:none">Accept quote</a></td>
+        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:32px auto 6px"><tr>
+<td align="center" style="background:#4D0E12"><a href="${link}?action=accept" style="display:inline-block;padding:15px 34px;color:#F8F9FA;font-family:Georgia,'Times New Roman',serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;text-decoration:none">Review &amp; Accept</a></td>
 <td width="12"></td>
-<td style="border:1px solid #4D0E12;border-radius:4px"><a href="${link}?action=decline" style="display:inline-block;padding:13px 26px;color:#4D0E12;font-family:Arial,Helvetica,sans-serif;font-size:14px;letter-spacing:1px;text-decoration:none">Decline</a></td>
+<td align="center" style="border:1px solid #4D0E12"><a href="${link}?action=decline" style="display:inline-block;padding:14px 30px;color:#4D0E12;font-family:Georgia,'Times New Roman',serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;text-decoration:none">Decline</a></td>
 </tr></table>` +
-        emailParagraph("You'll review the full contract and confirm before anything is final.") +
-        emailParagraph(`Just reply to this email if you have any questions.\n\n${studio}`),
+        `<p style="font-family:Georgia,'Times New Roman',serif;font-size:13px;font-style:italic;color:#8a817a;text-align:center;margin:14px 0 26px">You will review the full agreement before anything is final.</p>` +
+        emailParagraph(`If you have any questions, simply reply to this email. I would love to hear from you.`) +
+        emailParagraph(`Warmly,\n${studio}`),
     });
 
     const { data: sessionData } = await supabase.auth.getSession();

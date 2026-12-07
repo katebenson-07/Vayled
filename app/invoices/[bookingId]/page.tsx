@@ -511,10 +511,10 @@ function InvoiceContent() {
       <BookingTabs bookingId={bookingId} active="invoice" />
 
       <section className="bg-white border border-charcoal/10 rounded-xl p-8">
-        <div className="flex items-start justify-between mb-8">
+        <div className="flex items-start justify-between mb-8 bg-wine -mx-8 -mt-8 px-8 py-8 rounded-t-xl print:rounded-none">
           <div>
-            <p className="font-script text-3xl leading-tight">Invoice</p>
-            <p className="text-charcoal/60 text-sm">{format(new Date(), "MMMM d, yyyy")}</p>
+            <p className="font-script text-4xl leading-tight text-[#F3E9DF]">Invoice</p>
+            <p className="text-gold text-[11px] uppercase tracking-[0.25em] mt-1">{format(new Date(), "MMMM d, yyyy")}</p>
           </div>
           {outstanding <= 0 && (
             <span className="text-xs uppercase tracking-wide bg-green-50 text-green-700 rounded-full px-3 py-1">

@@ -116,19 +116,16 @@ export default function QuotePage() {
   const dateText = s.wedding_date ? format(parseISO(s.wedding_date), "MMMM d, yyyy") : null;
 
   return (
-    <main className="min-h-screen bg-ivory text-charcoal">
-      <div className="max-w-3xl mx-auto px-5 py-10 space-y-8">
-        <div className="text-center">
-          <p className="font-script text-5xl md:text-6xl leading-none">{s.studio_name}</p>
-          <p className="text-[11px] uppercase tracking-[0.3em] text-charcoal/50 mt-3">Bridal Hair &amp; Makeup</p>
-          <div className="flex items-center gap-3 max-w-xs mx-auto my-5">
-            <span className="flex-1 h-px bg-charcoal/25" />
-            <span className="text-gold text-xs">&#9670;</span>
-            <span className="flex-1 h-px bg-charcoal/25" />
-          </div>
-          <p className="text-[11px] uppercase tracking-[0.3em] text-gold">Quote &amp; Service Agreement</p>
+    <main className="min-h-screen bg-beige/40 text-charcoal sm:py-8">
+      <div className="max-w-3xl mx-auto bg-white shadow-[0_2px_24px_rgba(0,0,0,0.12)]">
+        <div className="bg-wine text-center px-6 pt-12 pb-24">
+          <p className="font-script text-5xl md:text-6xl leading-none text-[#F3E9DF]">{s.studio_name}</p>
+          <p className="text-[10px] uppercase tracking-[0.35em] text-gold mt-4">Bridal Hair &amp; Makeup</p>
+          <p className="inline-block mt-7 border border-gold text-gold px-6 py-2 text-[11px] uppercase tracking-[0.3em]">
+            Quote &amp; Service Agreement
+          </p>
         </div>
-
+      <div className="px-5 md:px-14 pb-12 space-y-8">
         {quote.status === "accepted" && (
           <div className="bg-white border border-charcoal/10 rounded-xl p-6 text-center">
             <p className="font-serif text-xl mb-1">Thank you, you&apos;re booked.</p>
@@ -152,46 +149,46 @@ export default function QuotePage() {
           </div>
         )}
 
-        <article className="bg-white border border-charcoal/15 shadow-sm px-6 md:px-14 py-10 md:py-14">
-          <div className="grid grid-cols-2 gap-x-8 gap-y-5 pb-8 mb-8 border-b border-charcoal/25">
+        <article>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 -mt-16 mb-10 relative">
             {[
               ["Client", s.bride_name],
               ["Wedding date", dateText ?? "To be confirmed"],
               ["Venue", s.venue || "To be confirmed"],
               ["Hair & makeup artist", s.studio_name],
             ].map(([label, value]) => (
-              <div key={label}>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-charcoal/45 mb-1">{label}</p>
-                <p className="font-serif text-[15px] pb-1.5 border-b border-charcoal/15">{value}</p>
+              <div key={label} className="bg-white border border-charcoal/10 border-t-2 border-t-gold px-4 py-4 shadow-[0_4px_14px_rgba(0,0,0,0.08)]">
+                <p className="text-[9px] uppercase tracking-[0.25em] text-gold mb-1.5">{label}</p>
+                <p className="font-serif text-[15px] leading-snug">{value}</p>
               </div>
             ))}
           </div>
 
-          <h2 className="font-heading text-sm uppercase tracking-[0.18em] pb-2 mb-4 border-b border-charcoal/25">
-            Services &amp; Investment
+          <h2 className="text-center text-[13px] uppercase tracking-[0.3em] text-wine mb-5">
+            <span className="text-gold text-[8px] mx-3 align-middle">&#9670;</span>Your Investment<span className="text-gold text-[8px] mx-3 align-middle">&#9670;</span>
           </h2>
           {s.items && s.items.length > 0 && (
             <table className="w-full font-serif text-[15px] mb-4">
               <thead>
-                <tr className="text-[10px] uppercase tracking-[0.2em] text-charcoal/45 text-left">
-                  <th className="font-normal pb-2">Description</th>
-                  <th className="font-normal pb-2 text-center w-16">Qty</th>
-                  <th className="font-normal pb-2 text-right w-28">Amount</th>
+                <tr className="text-[9px] uppercase tracking-[0.3em] text-wine text-left bg-beige">
+                  <th className="font-normal py-3 px-3">Description</th>
+                  <th className="font-normal py-3 px-3 text-center w-16">Qty</th>
+                  <th className="font-normal py-3 px-3 text-right w-28">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-charcoal/10">
                 {s.items.map((it, i) => (
                   <tr key={i}>
-                    <td className="py-2.5 pr-3">{it.description}</td>
-                    <td className="py-2.5 text-center text-charcoal/60">{it.qty}</td>
-                    <td className="py-2.5 text-right">{money(it.qty * it.rate)}</td>
+                    <td className="py-3 px-3">{it.description}</td>
+                    <td className="py-3 px-3 text-center text-charcoal/60">{it.qty}</td>
+                    <td className="py-3 px-3 text-right">{money(it.qty * it.rate)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <div className="ml-auto max-w-xs font-serif text-[15px] border-t border-charcoal/30 pt-3 space-y-1.5">
-            <div className="flex justify-between font-semibold">
+          <div className="ml-auto max-w-xs font-serif text-[15px] bg-beige px-5 py-4 space-y-1.5">
+            <div className="flex justify-between text-wine text-lg border-b border-wine/40 pb-2 mb-1">
               <span>Total</span>
               <span>{money(s.total)}</span>
             </div>
@@ -211,7 +208,7 @@ export default function QuotePage() {
           )}
 
           <div className="mt-12 space-y-1">
-            <p className="text-center text-[11px] uppercase tracking-[0.3em] text-gold mb-6">Terms &amp; Conditions</p>
+            <p className="text-center text-[13px] uppercase tracking-[0.3em] text-wine mb-6"><span className="text-gold text-[8px] mx-3 align-middle">&#9670;</span>Terms &amp; Conditions<span className="text-gold text-[8px] mx-3 align-middle">&#9670;</span></p>
             {s.sections.map((section, i) => (
               <div key={i}>
                 <ContractSectionHeading numeral={toRoman(i + 1)} title={section.heading} />
@@ -222,8 +219,8 @@ export default function QuotePage() {
         </article>
 
         {quote.status === "sent" && (
-          <section id="answer" className="bg-white border border-charcoal/15 shadow-sm px-6 md:px-14 py-8 space-y-5">
-            <h2 className="font-heading text-sm uppercase tracking-[0.18em] pb-2 border-b border-charcoal/25">Acceptance &amp; Signature</h2>
+          <section id="answer" className="border-t-2 border-wine pt-8 space-y-5">
+            <h2 className="text-center text-[13px] uppercase tracking-[0.3em] text-wine">Acceptance &amp; Signature</h2>
 
             {!declining ? (
               <>
@@ -246,7 +243,7 @@ export default function QuotePage() {
                   <button
                     onClick={() => respond("accept")}
                     disabled={busy || !agree || !name.trim()}
-                    className="bg-charcoal text-ivory rounded-md px-5 py-2.5 text-sm disabled:opacity-40 hover:bg-charcoal/90"
+                    className="bg-wine text-ivory px-7 py-3 text-xs uppercase tracking-[0.2em] disabled:opacity-40 hover:bg-wine/90"
                   >
                     {busy ? "Sending..." : "Accept & sign"}
                   </button>
@@ -299,7 +296,7 @@ export default function QuotePage() {
                   <button
                     onClick={() => respond("decline")}
                     disabled={busy || !reasonCode}
-                    className="bg-charcoal text-ivory rounded-md px-5 py-2.5 text-sm disabled:opacity-40 hover:bg-charcoal/90"
+                    className="bg-wine text-ivory px-7 py-3 text-xs uppercase tracking-[0.2em] disabled:opacity-40 hover:bg-wine/90"
                   >
                     {busy ? "Sending..." : "Confirm decline"}
                   </button>
@@ -322,6 +319,8 @@ export default function QuotePage() {
           </p>
         )}
         <p className="text-center text-xs text-charcoal/40">Sent with Vayled</p>
+      </div>
+      <div className="bg-beige text-center py-5 font-serif italic text-wine">With gratitude, {s.studio_name}</div>
       </div>
     </main>
   );
