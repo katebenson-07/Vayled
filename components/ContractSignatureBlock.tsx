@@ -1,9 +1,11 @@
 export default function ContractSignatureBlock({
   studioName,
   brideName,
+  stylistSignature,
 }: {
   studioName: string;
   brideName?: string;
+  stylistSignature?: string;
 }) {
   return (
     <div className="mt-8 pt-2">
@@ -21,7 +23,9 @@ export default function ContractSignatureBlock({
           <p className="text-[10px] uppercase tracking-wide text-charcoal/40 mt-1">Client signature</p>
         </div>
         <div>
-          <div className="border-b border-charcoal/30 h-10" />
+          <div className="border-b border-charcoal/30 h-10 flex items-end">
+            {stylistSignature && <span className="font-script text-3xl leading-none pb-1">{stylistSignature}</span>}
+          </div>
           <p className="text-[10px] uppercase tracking-wide text-charcoal/40 mt-1">Hair stylist signature</p>
         </div>
         <div>

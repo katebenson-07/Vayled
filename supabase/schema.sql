@@ -1674,3 +1674,4 @@ create policy "Studios manage their own stylist working hours" on stylist_workin
   for all to authenticated
   using (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()))
   with check (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()));
+alter table studio_settings add column if not exists contract_details jsonb not null default '{}'::jsonb;

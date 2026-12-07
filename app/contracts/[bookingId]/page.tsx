@@ -1,5 +1,6 @@
 "use client";
 
+import { ContractDetails, DEFAULT_CONTRACT_DETAILS, mergeDetails } from "@/lib/contractDetails";
 import { declineSummary } from "@/lib/declineReasons";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -56,6 +57,7 @@ function ContractContent() {
   const [template, setTemplate] = useState<ContractTemplate | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [studioName, setStudioName] = useState<string | null>(null);
+  const [contractDetails, setContractDetails] = useState<ContractDetails>(DEFAULT_CONTRACT_DETAILS);
   const [loading, setLoading] = useState(true);
 
   // Contract Details quick-fill panel — lets the stylist enter/correct the
@@ -88,10 +90,11 @@ function ContractContent() {
     if (userData.user) {
       const { data: profileData } = await supabase
         .from("studio_settings")
-        .select("studio_name, default_deposit_percent")
+        .select("studio_name, default_deposit_percent, contract_details")
         .eq("studio_id", userData.user.id)
         .maybeSingle();
       setStudioName(profileData?.studio_name ?? null);
+      setContractDetails(mergeDetails(profileData?.contract_details));
       if (profileData?.default_deposit_percent != null) setDefaultDepositPercent(Number(profileData.default_deposit_percent));
       const { data: catalogData } = await supabase
         .from("service_catalog")
@@ -181,6 +184,13 @@ function ContractContent() {
       setQuoteMsg({ kind: "error", text: "Set up your contract template first." });
       return;
     }
+    if (!contractDetails.signature_name.trim() || !contractDetails.signature_authorized) {
+      setQuoteMsg({
+        kind: "error",
+        text: "Add your signature in Settings > Contract first. It gets added to every contract before it goes to the bride.",
+      });
+      return;
+    }
     setSendingQuote(true);
     setQuoteMsg(null);
 
@@ -210,6 +220,7 @@ function ContractContent() {
         rate: Number(i.rate),
       })),
       sections: sections.map((s) => ({ heading: s.heading, body: applyTemplateWithMarkers(s.body, context) })),
+      stylist_signature: { name: contractDetails.signature_name.trim(), signed_at: new Date().toISOString() },
     };
 
     const { data: inserted, error: insertError } = await supabase
@@ -708,7 +719,7 @@ function ContractContent() {
           ))
         )}
 
-        <ContractSignatureBlock studioName={studioName || "Your Studio"} brideName={client?.bride_name} />
+        <ContractSignatureBlock studioName={studioName || "Your Studio"} brideName={client?.bride_name} stylistSignature={contractDetails.signature_name} />
         <ContractFooter />
       </section>
     </div>

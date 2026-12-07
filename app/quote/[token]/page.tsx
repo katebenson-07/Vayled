@@ -20,6 +20,7 @@ export interface QuoteSnapshot {
   balance: number;
   items?: { description: string; qty: number; rate: number }[];
   sections: { heading: string; body: string }[];
+  stylist_signature?: { name: string; signed_at: string } | null;
 }
 
 interface QuoteData {
@@ -217,6 +218,30 @@ export default function QuotePage() {
             ))}
           </div>
         </article>
+
+        <section className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
+          <div>
+            <div className="border-b border-charcoal/40 h-14 flex items-end">
+              {s.stylist_signature?.name && (
+                <span className="font-script text-4xl leading-none pb-1">{s.stylist_signature.name}</span>
+              )}
+            </div>
+            <p className="text-[9px] uppercase tracking-[0.25em] text-charcoal/50 mt-1.5">
+              Signed for {s.studio_name}
+              {s.stylist_signature?.signed_at ? ` · ${format(parseISO(s.stylist_signature.signed_at), "MMMM d, yyyy")}` : ""}
+            </p>
+          </div>
+          <div>
+            <div className="border-b border-charcoal/40 h-14 flex items-end">
+              {quote.status === "accepted" && quote.signed_name && (
+                <span className="font-script text-4xl leading-none pb-1">{quote.signed_name}</span>
+              )}
+            </div>
+            <p className="text-[9px] uppercase tracking-[0.25em] text-charcoal/50 mt-1.5">
+              Client{quote.status === "accepted" && quote.responded_at ? ` · ${format(parseISO(quote.responded_at), "MMMM d, yyyy")}` : ""}
+            </p>
+          </div>
+        </section>
 
         {quote.status === "sent" && (
           <section id="answer" className="border-t-2 border-wine pt-8 space-y-5">
