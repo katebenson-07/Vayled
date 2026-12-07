@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import Logo from "@/components/Logo";
 import ContractDocument, { ContractSectionHeading } from "@/components/ContractDocument";
 import { toRoman } from "@/lib/contractSections";
+import { DECLINE_REASONS, DeclineCode, encodeDecline } from "@/lib/declineReasons";
 
 export interface QuoteSnapshot {
   studio_name: string;
@@ -40,6 +41,7 @@ export default function QuotePage() {
   const [agree, setAgree] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
+  const [reasonCode, setReasonCode] = useState<DeclineCode | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,7 +71,7 @@ export default function QuotePage() {
       p_token: token,
       p_action: action,
       p_name: name,
-      p_reason: reason,
+      p_reason: action === "decline" ? encodeDecline(reasonCode, reason) : reason,
     });
     setBusy(false);
     const res = data as { ok: boolean; error?: string; status?: "accepted" | "declined" } | null;
@@ -262,6 +264,25 @@ export default function QuotePage() {
               </>
             ) : (
               <>
+                <div className="text-sm">
+                  <span className="block text-charcoal/60 mb-2">What best describes your decision?</span>
+                  <div className="flex flex-wrap gap-2">
+                    {DECLINE_REASONS.map((r) => (
+                      <button
+                        key={r.code}
+                        type="button"
+                        onClick={() => setReasonCode(r.code)}
+                        className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+                          reasonCode === r.code
+                            ? "bg-charcoal text-ivory border-charcoal"
+                            : "border-charcoal/25 hover:bg-charcoal/5"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <label className="block text-sm">
                   <span className="block text-charcoal/60 mb-1">Anything you&apos;d like to share? (optional)</span>
                   <textarea
@@ -277,7 +298,7 @@ export default function QuotePage() {
                 <div className="flex flex-wrap gap-3">
                   <button
                     onClick={() => respond("decline")}
-                    disabled={busy}
+                    disabled={busy || !reasonCode}
                     className="bg-charcoal text-ivory rounded-md px-5 py-2.5 text-sm disabled:opacity-40 hover:bg-charcoal/90"
                   >
                     {busy ? "Sending..." : "Confirm decline"}

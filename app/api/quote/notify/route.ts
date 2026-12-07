@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { declineSummary } from "@/lib/declineReasons";
 
 /**
  * Called by the public /quote/[token] page right after a bride accepts or
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
       ]
     : [
         `${bride} declined your quote.`,
-        q.decline_reason ? `Her note: "${q.decline_reason}"` : "She didn't leave a note.",
+        declineSummary(q.decline_reason) ? `Why: ${declineSummary(q.decline_reason)}` : "She didn't say why.",
       ];
   const text = `${lines.join("\n\n")}\n\nOpen the booking: ${link}\n\n— Vayled`;
   const html = `<div style="font-family:Arial,sans-serif;color:#1C1B1B;max-width:520px">

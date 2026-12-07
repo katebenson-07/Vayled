@@ -1,5 +1,6 @@
 "use client";
 
+import { declineSummary } from "@/lib/declineReasons";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -674,7 +675,7 @@ function ContractContent() {
           <p className="text-sm text-amber-700 mt-3">You have unsaved changes to the services. Click Save services, then send.</p>
         )}
         {quote?.status === "declined" && quote.decline_reason && (
-          <p className="text-sm text-charcoal/70 mt-4">Her note: &ldquo;{quote.decline_reason}&rdquo;</p>
+          <p className="text-sm text-charcoal/70 mt-4">Why she declined: {declineSummary(quote.decline_reason)}</p>
         )}
       </section>
 

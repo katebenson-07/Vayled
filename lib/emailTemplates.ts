@@ -115,6 +115,84 @@ Either way, I'm wishing you the most beautiful wedding day!
 {{studio_name}}`,
   },
   {
+    name: "Declined: Found another stylist",
+    subject: "Congratulations, {{bride_name}}!",
+    body: `Hi {{bride_name}},
+
+Thank you for letting me know, and congratulations on finding your artist! Choosing the right person for your wedding morning is a big decision, and I'm so glad you found someone you feel good about.
+
+If you're ever open to sharing, I'd love to know what made the difference (their style, a package detail, or something else). It helps me improve for future brides, and there's no pressure to answer.
+
+One small note: if your plans change or you'd like extra help on the day, such as a touch-up artist or a second stylist for your bridal party, I'd be happy to talk it through.
+
+Wishing you a beautiful wedding!
+{{studio_name}}`,
+  },
+  {
+    name: "Declined: Pricing",
+    subject: "Let's find something that works, {{bride_name}}",
+    body: `Hi {{bride_name}},
+
+Thank you for being honest about the quote. Budget matters, and I would rather find something that works for you than have you stretch.
+
+Here are a few ways we could bring it closer to where you want to be:
+
+- Adjust the services (for example, hair only or makeup only for your bridesmaids)
+- Move the preview or rehearsal to a lighter option
+- Choose a different start time that fits a shorter schedule
+- Set up a payment plan for the balance so the total feels more manageable
+
+If you tell me the range you have in mind, I'll look at what I can do and send you a revised quote, with no need to fill out anything again. Your date is not held until a deposit is received, so I'd like to hear back soon if you're interested.
+
+Warmly,
+{{studio_name}}`,
+  },
+  {
+    name: "Declined: Services not a fit",
+    subject: "Let me adjust your quote, {{bride_name}}",
+    body: `Hi {{bride_name}},
+
+Thank you for your feedback on the quote. I'd like to get this right for you.
+
+Could you tell me what was missing or didn't feel right? For example:
+
+- A different look or style than I described
+- More or fewer people getting hair or makeup
+- A service you hoped to see included (lashes, a trial, touch-ups, a getting-ready location)
+- A different timeline for the morning
+
+I can rebuild your quote around what you actually want and send it over, with no new form to fill out. Just reply with a few details and I'll take care of the rest.
+
+Warmly,
+{{studio_name}}`,
+  },
+  {
+    name: "Declined: Date or plans changed",
+    subject: "Whenever you're ready, {{bride_name}}",
+    body: `Hi {{bride_name}},
+
+Thank you for letting me know that your plans changed. I completely understand, and I'm sorry for the shuffle! Wedding planning rarely goes in a straight line.
+
+If you land on a new date or venue, send me a quick note. I'll check my calendar right away and update your quote, so you won't need to start over.
+
+Wishing you all the best with the planning.
+{{studio_name}}`,
+  },
+  {
+    name: "Declined: Needs more time",
+    subject: "No rush, {{bride_name}}, but a quick heads up",
+    body: `Hi {{bride_name}},
+
+Thank you for the update. Take the time you need to decide, and feel free to ask me anything that would help.
+
+One thing to know: your date is not held until the contract is signed and the deposit is received, so another couple could book it in the meantime. If you'd like, I can hold off for a few days while you decide. Just tell me what works.
+
+If a question is what's holding you back (pricing, services, timing, or what a preview involves), reply here and I'll go through it with you.
+
+Warmly,
+{{studio_name}}`,
+  },
+  {
     name: "Preview prep questionnaire",
     subject: "A few quick questions before your preview",
     body: `Hi {{bride_name}},

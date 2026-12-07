@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { declineSummary } from "./declineReasons";
 
 export type InboxItemType = "inquiry" | "payment" | "trial" | "contract" | "quote";
 
@@ -128,9 +129,7 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       name: q.snapshot?.bride_name ?? "Client",
       title: declined ? "Quote declined" : "Quote accepted",
       snippet: declined
-        ? q.decline_reason
-          ? `Her note: "${String(q.decline_reason).slice(0, 140)}"`
-          : "She didn't leave a note."
+        ? declineSummary(q.decline_reason).slice(0, 160) || "She didn't say why."
         : `Signed${q.signed_name ? ` by ${q.signed_name}` : ""}. Her contract is marked signed.`,
       timestamp: q.responded_at,
     });

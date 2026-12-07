@@ -6,6 +6,7 @@ import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client } from "@/lib/types";
 import { summarizeInquiry } from "@/lib/inquiryPrefill";
+import { declineSummary, parseDecline } from "@/lib/declineReasons";
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO } from "date-fns";
 
 type BookingWithClient = Booking & { clients: Client | null };
@@ -148,7 +149,7 @@ function InquiriesContent() {
                   )}
                   {quotes[b.id]?.status === "declined" && (
                     <p className="text-xs text-charcoal/70 mt-1.5">
-                      {quotes[b.id].decline_reason ? `Her note: "${quotes[b.id].decline_reason}"` : "She didn't leave a note."}
+                      {declineSummary(quotes[b.id].decline_reason) ? `Why: ${declineSummary(quotes[b.id].decline_reason)}` : "She didn't say why."}
                     </p>
                   )}
                   {summarizeInquiry(b.inquiry_details) && (
@@ -187,6 +188,14 @@ function InquiriesContent() {
                       ? "View quote"
                       : "Send quote & contract"}
                   </Link>
+                  {quotes[b.id]?.status === "declined" && (
+                    <Link
+                      href={`/emails?booking=${b.id}&template=${encodeURIComponent(parseDecline(quotes[b.id].decline_reason).template)}`}
+                      className="border border-charcoal/20 rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-ivory"
+                    >
+                      Send follow-up
+                    </Link>
+                  )}
                   {quotes[b.id]?.status === "declined" && (
                     <button
                       onClick={() => closeInquiry(b)}

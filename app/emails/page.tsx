@@ -10,6 +10,7 @@ import { Booking, Client, EmailTemplate } from "@/lib/types";
 import { buildMergeContext, applyTemplate } from "@/lib/merge";
 import { sendEmail, openMailto } from "@/lib/sendEmail";
 import { format } from "date-fns";
+import { DEFAULT_TEMPLATES } from "@/lib/emailTemplates";
 
 type BookingWithClient = Booking & { clients: Client | null };
 type SentRow = {
@@ -24,6 +25,7 @@ type SentRow = {
 function EmailsContent() {
   const searchParams = useSearchParams();
   const presetBooking = searchParams.get("booking");
+  const presetTemplate = searchParams.get("template");
 
   const [tab, setTab] = useState<"compose" | "sent">("compose");
   const [bookings, setBookings] = useState<BookingWithClient[]>([]);
@@ -53,6 +55,7 @@ function EmailsContent() {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData.user?.id;
+      let studioNameLoaded: string | null = null;
       if (uid) {
         const { data: profile } = await supabase
           .from("studio_settings")
@@ -60,6 +63,7 @@ function EmailsContent() {
           .eq("studio_id", uid)
           .maybeSingle();
         setStudioName(profile?.studio_name ?? null);
+        studioNameLoaded = profile?.studio_name ?? null;
         setStudioContactEmail(profile?.contact_email ?? null);
       }
       const [{ data: bookingData }, { data: templateData }] = await Promise.all([
@@ -67,7 +71,30 @@ function EmailsContent() {
         supabase.from("email_templates").select("*").order("created_at"),
       ]);
       setBookings(((bookingData as unknown as BookingWithClient[]) ?? []).filter((b) => b.clients));
-      setTemplates((templateData as EmailTemplate[]) ?? []);
+      let loadedTemplates = (templateData as EmailTemplate[]) ?? [];
+      // Arriving from a declined inquiry: make sure that follow-up template exists (older studios may not have it yet).
+      if (presetTemplate && presetBooking && uid && !loadedTemplates.some((t) => t.name === presetTemplate)) {
+        const def = DEFAULT_TEMPLATES.find((d) => d.name === presetTemplate);
+        if (def) {
+          const { data: created } = await supabase
+            .from("email_templates")
+            .insert({ ...def, studio_id: uid })
+            .select()
+            .single();
+          if (created) loadedTemplates = [...loadedTemplates, created as EmailTemplate];
+        }
+      }
+      setTemplates(loadedTemplates);
+      const wanted = presetTemplate ? loadedTemplates.find((t) => t.name === presetTemplate) : null;
+      if (wanted && presetBooking) {
+        setTemplateId(wanted.id);
+        const b = ((bookingData as unknown as BookingWithClient[]) ?? []).find((x) => x.id === presetBooking);
+        if (b) {
+          const context = buildMergeContext(b.clients, b, Number(b.contract_total), studioNameLoaded);
+          setSubject(applyTemplate(wanted.subject, context));
+          setBody(applyTemplate(wanted.body, context));
+        }
+      }
       await loadSent();
       setLoading(false);
     }

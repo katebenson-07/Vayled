@@ -9,6 +9,7 @@ import { Booking, Client, Payment, PartyMember, TrialSession, EmailTemplate, Sen
 import { fetchInboxItems, InboxItem } from "@/lib/inbox";
 import { buildMergeContext, applyTemplate } from "@/lib/merge";
 import { DEFAULT_TEMPLATES } from "@/lib/emailTemplates";
+import { declineSummary } from "@/lib/declineReasons";
 import { sendEmail, openMailto } from "@/lib/sendEmail";
 import {
   format,
@@ -348,7 +349,7 @@ function DashboardContent() {
         id: `quote-${b.id}`,
         name: b.clients?.bride_name ?? "Unknown",
         message: declined
-          ? `Declined her quote${q.decline_reason ? `: "${q.decline_reason}"` : ""}`
+          ? `Declined her quote${declineSummary(q.decline_reason) ? `: ${declineSummary(q.decline_reason)}` : ""}`
           : "Accepted her quote. Convert her to a project",
         urgent: declined,
         kind: "link" as const,
