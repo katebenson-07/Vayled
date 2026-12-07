@@ -1,5 +1,5 @@
 import { supabase } from "./supabaseClient";
-import { declineSummary } from "./declineReasons";
+import { declineSummary, parseDecline } from "./declineReasons";
 
 export type InboxItemType = "inquiry" | "payment" | "trial" | "contract" | "quote";
 
@@ -10,6 +10,8 @@ export interface InboxItem {
   title: string;
   snippet: string;
   timestamp: string;
+  bookingId?: string;
+  template?: string;
 }
 
 interface InquiryRow {
@@ -20,6 +22,7 @@ interface InquiryRow {
 
 interface PaymentRow {
   id: string;
+  booking_id: string | null;
   amount: number;
   type: string;
   paid_at: string;
@@ -28,6 +31,7 @@ interface PaymentRow {
 
 interface TrialRow {
   id: string;
+  booking_id: string | null;
   session_date: string | null;
   created_at: string;
   completed: boolean;
@@ -50,12 +54,12 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       .limit(20),
     supabase
       .from("payments")
-      .select("id, amount, type, paid_at, bookings(clients(bride_name))")
+      .select("id, booking_id, amount, type, paid_at, bookings(clients(bride_name))")
       .order("paid_at", { ascending: false })
       .limit(20),
     supabase
       .from("trial_sessions")
-      .select("id, session_date, created_at, completed, bookings(clients(bride_name))")
+      .select("id, booking_id, session_date, created_at, completed, bookings(clients(bride_name))")
       .order("created_at", { ascending: false })
       .limit(20),
     supabase
@@ -67,7 +71,7 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       .limit(20),
     supabase
       .from("quotes")
-      .select("id, status, responded_at, decline_reason, signed_name, snapshot")
+      .select("id, booking_id, status, responded_at, decline_reason, signed_name, snapshot")
       .in("status", ["accepted", "declined"])
       .not("responded_at", "is", null)
       .order("responded_at", { ascending: false })
@@ -84,6 +88,7 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       title: "New inquiry",
       snippet: b.clients?.notes ? b.clients.notes.slice(0, 140) : "Submitted a new inquiry through your form.",
       timestamp: b.created_at,
+      bookingId: b.id,
     });
   });
 
@@ -95,6 +100,7 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       title: p.type === "deposit" ? "Deposit received" : p.type === "balance" ? "Balance paid" : "Payment received",
       snippet: `$${Number(p.amount).toFixed(0)} logged.`,
       timestamp: p.paid_at,
+      bookingId: p.booking_id ?? undefined,
     });
   });
 
@@ -106,6 +112,7 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       title: t.completed ? "Preview session completed" : "Preview session scheduled",
       snippet: t.session_date ? `Session on ${t.session_date}.` : "Preview session added.",
       timestamp: t.created_at,
+      bookingId: t.booking_id ?? undefined,
     });
   });
 
@@ -118,6 +125,7 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       title: "Contract signed",
       snippet: "Contract marked as signed.",
       timestamp: b.contract_signed_at,
+      bookingId: b.id,
     });
   });
 
@@ -132,6 +140,8 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
         ? declineSummary(q.decline_reason).slice(0, 160) || "She didn't say why."
         : `Signed${q.signed_name ? ` by ${q.signed_name}` : ""}. Her contract is marked signed.`,
       timestamp: q.responded_at,
+      bookingId: q.booking_id,
+      template: declined ? parseDecline(q.decline_reason).template : undefined,
     });
   });
 

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import AuthGuard from "@/components/AuthGuard";
@@ -82,6 +84,14 @@ function InboxContent() {
                   <p className="text-sm text-charcoal/50 truncate mt-0.5">{item.snippet}</p>
                 </div>
                 {unread && <span className="w-2 h-2 rounded-full bg-gold mt-2 shrink-0" />}
+                {item.bookingId && (
+                  <Link
+                    href={`/emails?booking=${item.bookingId}${item.template ? `&template=${encodeURIComponent(item.template)}` : ""}`}
+                    className="shrink-0 self-center border border-charcoal/20 rounded-md px-3 py-1.5 text-xs hover:bg-ivory whitespace-nowrap"
+                  >
+                    {item.template ? "Send follow-up" : "Email"}
+                  </Link>
+                )}
               </div>
             );
           })}
