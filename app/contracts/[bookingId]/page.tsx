@@ -517,21 +517,24 @@ function ContractContent() {
         </div>
       </section>
 
-      <section className="bg-white border border-charcoal/10 rounded-xl p-6 print:hidden">
-        <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-          <h2 className="font-serif text-lg">Send quote &amp; contract</h2>
+      <section className="bg-white border border-charcoal/10 rounded-xl overflow-hidden print:hidden">
+        <div className="bg-wine px-6 py-5 flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-gold">Send to {client?.bride_name?.split(" ")[0] || "the bride"}</p>
+            <h2 className="font-serif text-xl text-[#F3E9DF] mt-1">Quote &amp; contract</h2>
+          </div>
           {quote && (
             <span
-              className={`text-xs px-2.5 py-1 rounded-full border ${
+              className={`text-[11px] uppercase tracking-[0.15em] px-3 py-1.5 border ${
                 quote.status === "accepted"
-                  ? "border-green-700/30 text-green-800 bg-green-50"
+                  ? "border-green-300/60 text-green-100"
                   : quote.status === "declined"
-                  ? "border-red-700/30 text-red-800 bg-red-50"
-                  : "border-charcoal/20 text-charcoal/70"
+                  ? "border-red-300/60 text-red-100"
+                  : "border-gold/60 text-gold"
               }`}
             >
               {quote.status === "sent"
-                ? `Sent ${format(parseISO(quote.sent_at), "MMM d")} · waiting for answer`
+                ? `Sent ${format(parseISO(quote.sent_at), "MMM d")} · waiting`
                 : quote.status === "accepted"
                 ? `Accepted${quote.signed_name ? ` by ${quote.signed_name}` : ""}`
                 : quote.status === "declined"
@@ -540,164 +543,200 @@ function ContractContent() {
             </span>
           )}
         </div>
-        <p className="text-sm text-charcoal/60 mb-4">
-          Emails {client?.bride_name || "the bride"} a private link to read the quote and contract, then accept &amp; sign or
-          decline. You get an email either way, and accepting marks the contract signed.
-        </p>
-        <div className="bg-ivory border border-charcoal/10 rounded-lg p-4 mb-4 text-sm">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-charcoal/50 mb-2">Services in this quote</p>
-          {prefilled && (
-            <p className="text-xs text-charcoal bg-beige/30 border border-gold/30 rounded-md px-3 py-2 mb-3">
-              Filled in from what {client?.bride_name?.split(" ")[0] || "she"} picked on her inquiry. Check the services and
-              prices, change anything, then click Save services.
+
+        <div className="p-6 space-y-7">
+          {quote?.status === "declined" && (
+            <div className="border border-red-200 bg-red-50/60 px-4 py-3 text-sm">
+              <p className="text-red-800 font-medium">She declined this quote.</p>
+              {quote.decline_reason && <p className="text-charcoal/80 mt-0.5">Why: {declineSummary(quote.decline_reason)}</p>}
+              <p className="text-charcoal/60 mt-1">
+                Change the services below, save, and send a revised quote. She won&apos;t need to fill out anything again.
+              </p>
+            </div>
+          )}
+
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.25em] text-wine mb-3">
+              <span className="text-gold mr-2">1</span>Services in this quote
             </p>
-          )}
-          {items.length === 0 && (
-            <p className="text-charcoal/60 mb-2">No services yet. Add what {client?.bride_name || "the bride"} is booking below.</p>
-          )}
-          <div className="space-y-2">
-            {items.map((i) => (
-              <div key={i.id} className="flex flex-wrap items-center gap-2">
+            {prefilled && (
+              <p className="text-xs text-charcoal bg-beige/30 border border-gold/30 px-3 py-2 mb-3">
+                Filled in from what {client?.bride_name?.split(" ")[0] || "she"} picked on her inquiry. Check the services and
+                prices, change anything, then click Save services.
+              </p>
+            )}
+            <div className="border border-charcoal/15">
+              <div className="hidden sm:grid grid-cols-[1fr_70px_100px_100px_28px] gap-3 bg-beige px-4 py-2.5 text-[9px] uppercase tracking-[0.25em] text-wine">
+                <span>Service</span>
+                <span>Qty</span>
+                <span>Price</span>
+                <span className="text-right">Amount</span>
+                <span />
+              </div>
+              {items.length === 0 && (
+                <p className="px-4 py-5 text-sm text-charcoal/60">
+                  No services yet. Add what {client?.bride_name || "the bride"} is booking below.
+                </p>
+              )}
+              {items.map((i) => (
+                <div key={i.id} className="grid sm:grid-cols-[1fr_70px_100px_100px_28px] gap-3 items-center px-4 py-2.5 border-t border-charcoal/10">
+                  <input
+                    type="text"
+                    value={i.description}
+                    onChange={(e) => updateItem(i.id, { description: e.target.value })}
+                    placeholder="Service"
+                    className="w-full border border-transparent hover:border-charcoal/15 focus:border-charcoal/30 px-2 py-1.5 text-sm bg-transparent focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    value={i.qty}
+                    onChange={(e) => updateItem(i.id, { qty: Number(e.target.value) })}
+                    aria-label="Quantity"
+                    className="w-full border border-charcoal/15 px-2 py-1.5 text-sm focus:outline-none focus:border-charcoal/30"
+                  />
+                  <div className="flex items-center border border-charcoal/15 px-2 py-1.5 text-sm focus-within:border-charcoal/30">
+                    <span className="text-charcoal/40 mr-1">$</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={i.rate}
+                      onChange={(e) => updateItem(i.id, { rate: Number(e.target.value) })}
+                      aria-label="Price"
+                      className="w-full bg-transparent focus:outline-none"
+                    />
+                  </div>
+                  <span className="sm:text-right text-sm font-serif">${(Number(i.qty) * Number(i.rate)).toFixed(2)}</span>
+                  <button
+                    onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}
+                    aria-label="Remove service"
+                    className="text-charcoal/30 hover:text-red-600 text-lg leading-none"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <div className="border-t border-charcoal/15 bg-beige/40 px-4 py-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm">
+                <span className="text-charcoal/60">
+                  Same services and prices appear on the{" "}
+                  <Link href={`/invoices/${bookingId}`} className="text-wine hover:underline">
+                    invoice
+                  </Link>
+                </span>
+                <span className="font-serif">
+                  Total <b>${lineItemsSubtotal(items).toFixed(2)}</b>
+                  <span className="text-charcoal/40 mx-2">·</span>Deposit ${Number(booking.deposit_amount).toFixed(2)}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
+              {catalog.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const svc = catalog.find((c) => c.id === e.target.value);
+                    if (svc)
+                      setItems((list) => [
+                        ...list,
+                        { id: crypto.randomUUID(), description: svc.name, qty: 1, rate: Number(svc.default_rate), catalog_id: svc.id },
+                      ]);
+                  }}
+                  className="border border-charcoal/20 px-3 py-2 bg-white"
+                >
+                  <option value="">Add from your services…</option>
+                  {catalog.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} (${Number(c.default_rate).toFixed(0)})
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                onClick={() =>
+                  setItems((list) => [...list, { id: crypto.randomUUID(), description: "", qty: 1, rate: 0, catalog_id: null }])
+                }
+                className="border border-charcoal/20 px-4 py-2 bg-white hover:bg-charcoal/5"
+              >
+                + Custom line
+              </button>
+              <button
+                onClick={saveServices}
+                disabled={savingItems}
+                className="border border-wine text-wine px-4 py-2 text-xs uppercase tracking-[0.15em] disabled:opacity-50 hover:bg-wine hover:text-ivory"
+              >
+                {savingItems ? "Saving..." : "Save services"}
+              </button>
+              {itemsSaved && <span className="text-gold">Saved</span>}
+            </div>
+            {JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? []) && (
+              <p className="text-sm text-amber-700 mt-3">You have unsaved changes to the services. Click Save services, then send.</p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.25em] text-wine mb-3">
+              <span className="text-gold mr-2">2</span>Where to send it
+            </p>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="text-sm">
+                <span className="block text-charcoal/60 mb-1">Bride&apos;s email</span>
+                <input
+                  type="email"
+                  value={quoteEmail}
+                  onChange={(e) => setQuoteEmail(e.target.value)}
+                  placeholder="bride@email.com"
+                  className="w-full border border-charcoal/20 px-3 py-2.5 focus:outline-none focus:border-charcoal/40"
+                />
+              </label>
+              <label className="text-sm">
+                <span className="block text-charcoal/60 mb-1">Personal note (optional)</span>
                 <input
                   type="text"
-                  value={i.description}
-                  onChange={(e) => updateItem(i.id, { description: e.target.value })}
-                  placeholder="Service"
-                  className="flex-1 min-w-[160px] border border-charcoal/20 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:border-charcoal/30"
+                  value={quoteNote}
+                  onChange={(e) => setQuoteNote(e.target.value)}
+                  placeholder="So excited to be part of your day!"
+                  className="w-full border border-charcoal/20 px-3 py-2.5 focus:outline-none focus:border-charcoal/40"
                 />
-                <input
-                  type="number"
-                  min="1"
-                  value={i.qty}
-                  onChange={(e) => updateItem(i.id, { qty: Number(e.target.value) })}
-                  aria-label="Quantity"
-                  className="w-16 border border-charcoal/20 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:border-charcoal/30"
-                />
-                <span className="text-charcoal/40">×</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={i.rate}
-                  onChange={(e) => updateItem(i.id, { rate: Number(e.target.value) })}
-                  aria-label="Price"
-                  className="w-24 border border-charcoal/20 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:border-charcoal/30"
-                />
-                <span className="w-24 text-right">${(Number(i.qty) * Number(i.rate)).toFixed(2)}</span>
-                <button
-                  onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}
-                  aria-label="Remove service"
-                  className="text-charcoal/40 hover:text-red-600 px-1"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+              </label>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 mt-3">
-            {catalog.length > 0 && (
-              <select
-                value=""
-                onChange={(e) => {
-                  const svc = catalog.find((c) => c.id === e.target.value);
-                  if (svc)
-                    setItems((list) => [
-                      ...list,
-                      { id: crypto.randomUUID(), description: svc.name, qty: 1, rate: Number(svc.default_rate), catalog_id: svc.id },
-                    ]);
-                }}
-                className="border border-charcoal/20 rounded-md px-2 py-1.5 bg-white"
+
+          <div className="border-t border-charcoal/10 pt-5">
+            <p className="text-sm text-charcoal/60 mb-4">
+              {client?.bride_name?.split(" ")[0] || "She"} gets a private link to read the quote and contract, then accept &amp;
+              sign or decline. Your signature is added automatically. You get a notification either way.
+            </p>
+            <div className="flex items-center flex-wrap gap-3">
+              <button
+                onClick={() => sendQuote(sections, context, balanceDue)}
+                disabled={sendingQuote || JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? [])}
+                title={
+                  JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? [])
+                    ? "Save your services first"
+                    : undefined
+                }
+                className="bg-wine text-ivory px-7 py-3 text-xs uppercase tracking-[0.2em] disabled:opacity-50 hover:bg-wine/90"
               >
-                <option value="">Add from your services…</option>
-                {catalog.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} (${Number(c.default_rate).toFixed(0)})
-                  </option>
-                ))}
-              </select>
-            )}
-            <button
-              onClick={() =>
-                setItems((list) => [...list, { id: crypto.randomUUID(), description: "", qty: 1, rate: 0, catalog_id: null }])
-              }
-              className="border border-charcoal/20 rounded-md px-3 py-1.5 bg-white hover:bg-charcoal/5"
-            >
-              + Custom line
-            </button>
-            <button
-              onClick={saveServices}
-              disabled={savingItems}
-              className="bg-charcoal text-ivory rounded-md px-3 py-1.5 disabled:opacity-50 hover:bg-charcoal/90"
-            >
-              {savingItems ? "Saving..." : "Save services"}
-            </button>
-            {itemsSaved && <span className="text-gold">Saved</span>}
+                {sendingQuote
+                  ? "Sending..."
+                  : quote?.status === "sent"
+                  ? "Send a new quote"
+                  : quote?.status === "declined"
+                  ? "Send a revised quote"
+                  : "Send quote & contract"}
+              </button>
+              {quote && quote.status !== "withdrawn" && (
+                <button onClick={copyQuoteLink} className="border border-charcoal/25 px-6 py-3 text-xs uppercase tracking-[0.2em] hover:bg-charcoal/5">
+                  Copy bride&apos;s link
+                </button>
+              )}
+              {quoteMsg && (
+                <span className={`text-sm ${quoteMsg.kind === "ok" ? "text-green-700" : "text-red-700"}`}>{quoteMsg.text}</span>
+              )}
+            </div>
           </div>
-          <p className="mt-3 text-charcoal/70">
-            Total ${lineItemsSubtotal(items).toFixed(2)} · Deposit ${Number(booking.deposit_amount).toFixed(2)}
-            {" · "}Same services and prices appear on the{" "}
-            <Link href={`/invoices/${bookingId}`} className="text-gold hover:underline">
-              invoice
-            </Link>
-            .
-          </p>
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <label className="text-sm">
-            <span className="block text-charcoal/60 mb-1">Bride&apos;s email</span>
-            <input
-              type="email"
-              value={quoteEmail}
-              onChange={(e) => setQuoteEmail(e.target.value)}
-              placeholder="bride@email.com"
-              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-            />
-          </label>
-          <label className="text-sm">
-            <span className="block text-charcoal/60 mb-1">Personal note (optional)</span>
-            <input
-              type="text"
-              value={quoteNote}
-              onChange={(e) => setQuoteNote(e.target.value)}
-              placeholder="So excited to be part of your day!"
-              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-            />
-          </label>
-        </div>
-        <div className="flex items-center flex-wrap gap-3 mt-4">
-          <button
-            onClick={() => sendQuote(sections, context, balanceDue)}
-            disabled={sendingQuote || JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? [])}
-            title={
-              JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? [])
-                ? "Save your services first"
-                : undefined
-            }
-            className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm disabled:opacity-50 hover:bg-charcoal/90"
-          >
-            {sendingQuote
-              ? "Sending..."
-              : quote?.status === "sent"
-              ? "Send a new quote"
-              : quote?.status === "declined"
-              ? "Send a revised quote"
-              : "Send quote & contract"}
-          </button>
-          {quote && quote.status !== "withdrawn" && (
-            <button onClick={copyQuoteLink} className="border border-charcoal/20 rounded-md px-4 py-2 text-sm">
-              Copy bride&apos;s link
-            </button>
-          )}
-          {quoteMsg && (
-            <span className={`text-sm ${quoteMsg.kind === "ok" ? "text-gold" : "text-red-700"}`}>{quoteMsg.text}</span>
-          )}
-        </div>
-        {JSON.stringify(items) !== JSON.stringify(booking.invoice_line_items ?? []) && (
-          <p className="text-sm text-amber-700 mt-3">You have unsaved changes to the services. Click Save services, then send.</p>
-        )}
-        {quote?.status === "declined" && quote.decline_reason && (
-          <p className="text-sm text-charcoal/70 mt-4">Why she declined: {declineSummary(quote.decline_reason)}</p>
-        )}
       </section>
 
       <section className="bg-white border border-charcoal/10 rounded-xl p-8 md:p-12">
