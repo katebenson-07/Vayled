@@ -6,6 +6,9 @@ import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { Stylist, StylistTimeOff, StudioMember } from "@/lib/types";
 import { format } from "date-fns";
+import MultiDayPicker from "@/components/MultiDayPicker";
+import WorkingHoursEditor from "@/components/WorkingHoursEditor";
+import { daysToRanges } from "@/lib/dayRanges";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -16,7 +19,8 @@ function initials(name: string) {
 
 function StylistsContent() {
   const [stylists, setStylists] = useState<Stylist[]>([]);
-  const [tab, setTab] = useState<"team" | "timeoff">("team");
+  const [tab, setTab] = useState<"team" | "timeoff" | "hours">("team");
+  const [hoursStylistId, setHoursStylistId] = useState("");
   const [timeOff, setTimeOff] = useState<StylistTimeOff[]>([]);
   const [members, setMembers] = useState<StudioMember[]>([]);
   const [invitingId, setInvitingId] = useState<string | null>(null);
@@ -38,8 +42,7 @@ function StylistsContent() {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
 
   const [toStylistId, setToStylistId] = useState("");
-  const [toStart, setToStart] = useState("");
-  const [toEnd, setToEnd] = useState("");
+  const [toDays, setToDays] = useState<string[]>([]);
   const [toReason, setToReason] = useState("");
 
   async function loadAll() {
@@ -187,19 +190,22 @@ function StylistsContent() {
 
   async function addTimeOff(e: React.FormEvent) {
     e.preventDefault();
-    if (!toStylistId || !toStart || !toEnd) return;
+    if (!toStylistId || toDays.length === 0) return;
     const { data: userData } = await supabase.auth.getUser();
     const studio_id = userData.user?.id;
-    const { data, error } = await supabase
-      .from("stylist_time_off")
-      .insert({ studio_id, stylist_id: toStylistId, start_date: toStart, end_date: toEnd, reason: toReason || null })
-      .select()
-      .single();
+    // Days that touch are saved as one stretch; separate days are saved separately.
+    const rows = daysToRanges(toDays).map((r) => ({
+      studio_id,
+      stylist_id: toStylistId,
+      start_date: r.start,
+      end_date: r.end,
+      reason: toReason || null,
+    }));
+    const { data, error } = await supabase.from("stylist_time_off").insert(rows).select();
     if (!error && data) {
-      setTimeOff([...timeOff, data as StylistTimeOff]);
+      setTimeOff([...timeOff, ...(data as StylistTimeOff[])].sort((a, b) => a.start_date.localeCompare(b.start_date)));
       setToStylistId("");
-      setToStart("");
-      setToEnd("");
+      setToDays([]);
       setToReason("");
     }
   }
@@ -235,6 +241,7 @@ function StylistsContent() {
         tabs={[
           { key: "team", label: "Team" },
           { key: "timeoff", label: "Time off" },
+          { key: "hours", label: "Working hours" },
         ]}
       />
 
@@ -442,51 +449,43 @@ function StylistsContent() {
       {tab === "timeoff" && (
       <section className="bg-white border border-charcoal/10 rounded-xl p-6">
         <h2 className="font-serif text-lg mb-4">Time off</h2>
-        <form onSubmit={addTimeOff} className="flex flex-wrap items-end gap-2 mb-4 text-sm">
-          <div>
-            <label className="block text-charcoal/60 mb-1">Stylist</label>
-            <select
-              className="border border-charcoal/20 rounded-md px-2 py-1 focus:outline-none focus:border-charcoal/30"
-              value={toStylistId}
-              onChange={(e) => setToStylistId(e.target.value)}
+        <form onSubmit={addTimeOff} className="mb-6 text-sm space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="block text-charcoal/60 mb-1">Stylist</label>
+              <select
+                className="border border-charcoal/20 rounded-md px-2 py-1 focus:outline-none focus:border-charcoal/30"
+                value={toStylistId}
+                onChange={(e) => setToStylistId(e.target.value)}
+              >
+                <option value="">Select...</option>
+                {stylists.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1 min-w-[140px]">
+              <label className="block text-charcoal/60 mb-1">Reason (optional)</label>
+              <input
+                className="border border-charcoal/20 rounded-md px-2 py-1 w-full focus:outline-none focus:border-charcoal/30"
+                value={toReason}
+                onChange={(e) => setToReason(e.target.value)}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!toStylistId || toDays.length === 0}
+              className="bg-charcoal text-ivory rounded-md px-4 py-1 hover:bg-charcoal/90 disabled:opacity-50"
             >
-              <option value="">Select...</option>
-              {stylists.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              Add days off
+            </button>
           </div>
           <div>
-            <label className="block text-charcoal/60 mb-1">Start date</label>
-            <input
-              type="date"
-              className="border border-charcoal/20 rounded-md px-2 py-1 focus:outline-none focus:border-charcoal/30"
-              value={toStart}
-              onChange={(e) => setToStart(e.target.value)}
-            />
+            <label className="block text-charcoal/60 mb-1">Days off (tap as many as you need)</label>
+            <MultiDayPicker selected={toDays} onChange={setToDays} />
           </div>
-          <div>
-            <label className="block text-charcoal/60 mb-1">End date</label>
-            <input
-              type="date"
-              className="border border-charcoal/20 rounded-md px-2 py-1 focus:outline-none focus:border-charcoal/30"
-              value={toEnd}
-              onChange={(e) => setToEnd(e.target.value)}
-            />
-          </div>
-          <div className="flex-1 min-w-[140px]">
-            <label className="block text-charcoal/60 mb-1">Reason (optional)</label>
-            <input
-              className="border border-charcoal/20 rounded-md px-2 py-1 w-full focus:outline-none focus:border-charcoal/30"
-              value={toReason}
-              onChange={(e) => setToReason(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="bg-charcoal text-ivory rounded-md px-4 py-1 hover:bg-charcoal/90">
-            Add
-          </button>
         </form>
 
         {timeOff.length === 0 ? (
@@ -513,6 +512,28 @@ function StylistsContent() {
             })}
           </div>
         )}
+      </section>
+      )}
+
+      {tab === "hours" && (
+      <section className="bg-white border border-charcoal/10 rounded-xl p-6">
+        <h2 className="font-serif text-lg mb-1">Working hours</h2>
+        <p className="text-charcoal/60 text-sm mb-4">
+          Set the days and hours each stylist normally works. The calendar uses this to show who&apos;s available.
+        </p>
+        <select
+          className="border border-charcoal/20 rounded-md px-3 py-2 text-sm mb-4 focus:outline-none focus:border-charcoal/30"
+          value={hoursStylistId}
+          onChange={(e) => setHoursStylistId(e.target.value)}
+        >
+          <option value="">Choose a stylist...</option>
+          {stylists.map((st) => (
+            <option key={st.id} value={st.id}>
+              {st.name}
+            </option>
+          ))}
+        </select>
+        {hoursStylistId && <WorkingHoursEditor key={hoursStylistId} stylistId={hoursStylistId} />}
       </section>
       )}
     </div>

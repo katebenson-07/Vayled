@@ -549,3 +549,12 @@ export interface QuestionnaireResponse {
   sent_at: string;
   submitted_at: string | null;
 }
+
+/** One stylist's regular hours for one weekday (0 = Sunday). No rows at all = no restriction. */
+export interface StylistWorkingHours {
+  id: string;
+  stylist_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}

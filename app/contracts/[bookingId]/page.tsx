@@ -650,7 +650,13 @@ function ContractContent() {
             }
             className="bg-charcoal text-ivory rounded-md px-4 py-2 text-sm disabled:opacity-50 hover:bg-charcoal/90"
           >
-            {sendingQuote ? "Sending..." : quote?.status === "sent" ? "Send a new quote" : "Send quote & contract"}
+            {sendingQuote
+              ? "Sending..."
+              : quote?.status === "sent"
+              ? "Send a new quote"
+              : quote?.status === "declined"
+              ? "Send a revised quote"
+              : "Send quote & contract"}
           </button>
           {quote && quote.status !== "withdrawn" && (
             <button onClick={copyQuoteLink} className="border border-charcoal/20 rounded-md px-4 py-2 text-sm">

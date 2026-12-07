@@ -5,13 +5,14 @@ import TeamAuthGuard, { useTeamMember } from "@/components/TeamAuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { StylistTimeOff } from "@/lib/types";
 import { format, parseISO } from "date-fns";
+import MultiDayPicker from "@/components/MultiDayPicker";
+import { daysToRanges } from "@/lib/dayRanges";
 
 function TimeOff() {
   const { studioId, stylistId } = useTeamMember();
   const [rows, setRows] = useState<StylistTimeOff[]>([]);
   const [loading, setLoading] = useState(true);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [days, setDays] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -31,23 +32,19 @@ function TimeOff() {
   }, [stylistId]);
 
   async function addBlock() {
-    if (!startDate) return;
+    if (days.length === 0) return;
     setSaving(true);
-    const { data, error } = await supabase
-      .from("stylist_time_off")
-      .insert({
-        studio_id: studioId,
-        stylist_id: stylistId,
-        start_date: startDate,
-        end_date: endDate || startDate,
-        reason: reason.trim() || null,
-      })
-      .select()
-      .single();
+    const inserts = daysToRanges(days).map((r) => ({
+      studio_id: studioId,
+      stylist_id: stylistId,
+      start_date: r.start,
+      end_date: r.end,
+      reason: reason.trim() || null,
+    }));
+    const { data, error } = await supabase.from("stylist_time_off").insert(inserts).select();
     if (!error && data) {
-      setRows([...rows, data as StylistTimeOff].sort((a, b) => a.start_date.localeCompare(b.start_date)));
-      setStartDate("");
-      setEndDate("");
+      setRows([...rows, ...(data as StylistTimeOff[])].sort((a, b) => a.start_date.localeCompare(b.start_date)));
+      setDays([]);
       setReason("");
     }
     setSaving(false);
@@ -71,42 +68,26 @@ function TimeOff() {
 
       <section className="bg-white border border-charcoal/10 rounded-xl p-5">
         <h2 className="text-xs uppercase tracking-widest-lg text-charcoal/50 mb-3">Add block-out dates</h2>
-        <div className="flex flex-wrap items-end gap-3 text-sm">
-          <div>
-            <label className="block text-charcoal/60 mb-1">Start date</label>
-            <input
-              type="date"
-              className="border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
+        <div className="space-y-3 text-sm">
+          <MultiDayPicker selected={days} onChange={setDays} />
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[160px]">
+              <label className="block text-charcoal/60 mb-1">Reason (optional)</label>
+              <input
+                className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Vacation, another job, etc."
+              />
+            </div>
+            <button
+              onClick={addBlock}
+              disabled={days.length === 0 || saving}
+              className="bg-charcoal text-ivory rounded-md px-4 py-2 disabled:opacity-50 hover:bg-charcoal/90"
+            >
+              {saving ? "Adding..." : "Add days off"}
+            </button>
           </div>
-          <div>
-            <label className="block text-charcoal/60 mb-1">End date</label>
-            <input
-              type="date"
-              className="border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              placeholder="Same as start"
-            />
-          </div>
-          <div className="flex-1 min-w-[160px]">
-            <label className="block text-charcoal/60 mb-1">Reason (optional)</label>
-            <input
-              className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Vacation, another job, etc."
-            />
-          </div>
-          <button
-            onClick={addBlock}
-            disabled={!startDate || saving}
-            className="bg-charcoal text-ivory rounded-md px-4 py-2 disabled:opacity-50 hover:bg-charcoal/90"
-          >
-            {saving ? "Adding..." : "Add"}
-          </button>
         </div>
       </section>
 

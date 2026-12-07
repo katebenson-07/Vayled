@@ -1652,3 +1652,25 @@ grant execute on function public.submit_questionnaire(uuid, jsonb) to anon, auth
 
 -- Inquiry form: services the bride picked, used to pre-fill the quote.
 alter table bookings add column if not exists inquiry_details jsonb;
+
+-- Run once in Supabase SQL Editor: weekly working hours per stylist.
+-- (Days off keep using the existing stylist_time_off table.)
+
+create table if not exists stylist_working_hours (
+  id uuid primary key default gen_random_uuid(),
+  stylist_id uuid not null references stylists(id) on delete cascade,
+  day_of_week integer not null check (day_of_week between 0 and 6), -- 0 = Sunday
+  start_time time not null,
+  end_time time not null,
+  created_at timestamptz not null default now(),
+  unique (stylist_id, day_of_week),
+  check (start_time < end_time)
+);
+
+alter table stylist_working_hours enable row level security;
+
+drop policy if exists "Studios manage their own stylist working hours" on stylist_working_hours;
+create policy "Studios manage their own stylist working hours" on stylist_working_hours
+  for all to authenticated
+  using (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()))
+  with check (exists (select 1 from stylists st where st.id = stylist_id and st.studio_id = auth.uid()));
