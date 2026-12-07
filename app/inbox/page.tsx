@@ -17,6 +17,7 @@ const TYPE_LABEL: Record<InboxItem["type"], string> = {
   payment: "Payment",
   trial: "Preview",
   contract: "Contract",
+  quote: "Quote",
 };
 
 function InboxContent() {

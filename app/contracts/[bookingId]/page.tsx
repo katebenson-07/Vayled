@@ -231,6 +231,9 @@ function ContractContent() {
 
     const link = `${window.location.origin}/quote/${inserted.token}`;
     const studio = studioName || "your stylist";
+    // A different subject and stamp keep Gmail from collapsing a re-sent quote into the old thread as "..." (hidden duplicate text).
+    const isRevised = !!quote;
+    const stamp = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const body =
       `Hi ${client.bride_name || "there"},\n\n` +
       `${quoteNote.trim() ? quoteNote.trim() + "\n\n" : ""}` +
@@ -247,7 +250,7 @@ function ContractContent() {
     }));
     const html = brandedEmail({
       studioName: studioName || "Your Stylist",
-      heading: "Your Quote & Contract",
+      heading: isRevised ? "Your Updated Quote & Contract" : "Your Quote & Contract",
       bodyHtml:
         emailParagraph(`Hi ${client.bride_name || "there"},`) +
         (quoteNote.trim() ? emailParagraph(quoteNote.trim()) : "") +
@@ -284,7 +287,7 @@ function ContractContent() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token ?? ""}` },
       body: JSON.stringify({
         to,
-        subject: `Your quote and contract from ${studio}`,
+        subject: isRevised ? `Your updated quote and contract from ${studio} (${stamp})` : `Your quote and contract from ${studio}`,
         body,
         html,
         replyTo: userData.user?.email ?? null,

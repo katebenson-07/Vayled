@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 
-export type InboxItemType = "inquiry" | "payment" | "trial" | "contract";
+export type InboxItemType = "inquiry" | "payment" | "trial" | "contract" | "quote";
 
 export interface InboxItem {
   id: string;
@@ -40,7 +40,7 @@ interface SignedBookingRow {
 }
 
 export async function fetchInboxItems(): Promise<InboxItem[]> {
-  const [{ data: inquiries }, { data: payments }, { data: trials }, { data: signed }] = await Promise.all([
+  const [{ data: inquiries }, { data: payments }, { data: trials }, { data: signed }, { data: quoteRows }] = await Promise.all([
     supabase
       .from("bookings")
       .select("id, created_at, clients(bride_name, notes)")
@@ -63,6 +63,13 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       .eq("contract_signed", true)
       .not("contract_signed_at", "is", null)
       .order("contract_signed_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("quotes")
+      .select("id, status, responded_at, decline_reason, signed_name, snapshot")
+      .in("status", ["accepted", "declined"])
+      .not("responded_at", "is", null)
+      .order("responded_at", { ascending: false })
       .limit(20),
   ]);
 
@@ -110,6 +117,22 @@ export async function fetchInboxItems(): Promise<InboxItem[]> {
       title: "Contract signed",
       snippet: "Contract marked as signed.",
       timestamp: b.contract_signed_at,
+    });
+  });
+
+  ((quoteRows as any[]) ?? []).forEach((q) => {
+    const declined = q.status === "declined";
+    items.push({
+      id: `quote-${q.id}`,
+      type: "quote",
+      name: q.snapshot?.bride_name ?? "Client",
+      title: declined ? "Quote declined" : "Quote accepted",
+      snippet: declined
+        ? q.decline_reason
+          ? `Her note: "${String(q.decline_reason).slice(0, 140)}"`
+          : "She didn't leave a note."
+        : `Signed${q.signed_name ? ` by ${q.signed_name}` : ""}. Her contract is marked signed.`,
+      timestamp: q.responded_at,
     });
   });
 

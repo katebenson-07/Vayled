@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
-import { Booking, Client, Stylist, StylistTimeOff, PartyMember, TrialSession, RehearsalSession } from "@/lib/types";
+import { StylistWorkingHours, Booking, Client, Stylist, StylistTimeOff, PartyMember, TrialSession, RehearsalSession } from "@/lib/types";
 import {
   startOfMonth,
   endOfMonth,
@@ -45,6 +45,7 @@ function CalendarContent() {
   const [stylists, setStylists] = useState<Stylist[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [timeOff, setTimeOff] = useState<StylistTimeOff[]>([]);
+  const [workingHours, setWorkingHours] = useState<StylistWorkingHours[]>([]);
   const [partyMembers, setPartyMembers] = useState<PartyMember[]>([]);
   const [trialSessions, setTrialSessions] = useState<TrialSession[]>([]);
   const [rehearsalSessions, setRehearsalSessions] = useState<RehearsalSession[]>([]);
@@ -87,6 +88,8 @@ function CalendarContent() {
 
       const { data: timeOffData } = await supabase.from("stylist_time_off").select("*");
       setTimeOff((timeOffData as StylistTimeOff[]) ?? []);
+      const { data: whData } = await supabase.from("stylist_working_hours").select("*");
+      setWorkingHours((whData as StylistWorkingHours[]) ?? []);
 
       const { data: memberData } = await supabase.from("party_members").select("*");
       setPartyMembers((memberData as PartyMember[]) ?? []);
@@ -237,6 +240,12 @@ function CalendarContent() {
 
       const off = timeOff.some((t) => t.stylist_id === stylist.id && t.start_date <= key && key <= t.end_date);
       if (off) return { stylist, index, state: "off", detail: ["Time off"] };
+
+      // If she has set weekly hours, days she doesn't work count as off.
+      const mine = workingHours.filter((h) => h.stylist_id === stylist.id);
+      if (mine.length > 0 && !mine.some((h) => h.day_of_week === day.getDay())) {
+        return { stylist, index, state: "off", detail: ["Not a working day"] };
+      }
 
       return { stylist, index, state: "available", detail: [] };
     });
