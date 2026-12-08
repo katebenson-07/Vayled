@@ -1729,8 +1729,11 @@ declare
 begin
   select studio_name, availability_public, availability_note, availability_show_stylists into s
     from studio_settings where studio_id = p_studio;
-  if not found or not coalesce(s.availability_public, false) then
-    return null;
+  if not found then
+    return jsonb_build_object('status', 'no_settings');
+  end if;
+  if not coalesce(s.availability_public, false) then
+    return jsonb_build_object('status', 'off');
   end if;
   if p_to - p_from > 550 then p_to := p_from + 550; end if;
 
@@ -1777,7 +1780,7 @@ begin
     from stylists st where st.studio_id = p_studio and st.active;
   end if;
 
-  return jsonb_build_object('studio_name', s.studio_name, 'note', s.availability_note, 'taken', taken, 'stylists', people);
+  return jsonb_build_object('status', 'ok', 'studio_name', s.studio_name, 'note', s.availability_note, 'taken', taken, 'stylists', people);
 end;
 $$;
 

@@ -29,6 +29,7 @@ export default function PublicAvailabilityPage() {
   const [allTaken, setAllTaken] = useState<string[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string; taken: string[] }[]>([]);
   const [who, setWho] = useState("");
+  const [reason, setReason] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const today = startOfDay(new Date());
   const lastMonth = startOfMonth(addMonths(today, MAX_MONTHS_AHEAD));
@@ -37,8 +38,9 @@ export default function PublicAvailabilityPage() {
     (async () => {
       const from = format(today, "yyyy-MM-dd");
       const to = format(endOfMonth(lastMonth), "yyyy-MM-dd");
-      const { data } = await supabase.rpc("get_public_availability", { p_studio: studioId, p_from: from, p_to: to });
-      if (!data) {
+      const { data, error } = await supabase.rpc("get_public_availability", { p_studio: studioId, p_from: from, p_to: to });
+      if (error || !data || (data as { status?: string }).status !== "ok") {
+        setReason(error ? "error" : ((data as { status?: string } | null)?.status ?? "none"));
         setState("off");
         return;
       }
@@ -66,7 +68,18 @@ export default function PublicAvailabilityPage() {
   if (state === "off") {
     return (
       <main className="min-h-screen bg-ivory flex items-center justify-center px-6 text-center text-charcoal/70">
-        This availability calendar isn&apos;t available right now.
+        <div>
+          <p>This availability calendar isn&apos;t available right now.</p>
+          <p className="text-xs text-charcoal/40 mt-3">
+            {reason === "off"
+              ? "The stylist hasn't turned on her public page yet."
+              : reason === "no_settings"
+              ? "No studio was found for this link."
+              : reason === "error"
+              ? "The calendar service isn't set up yet (database update needed)."
+              : ""}
+          </p>
+        </div>
       </main>
     );
   }
