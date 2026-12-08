@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client } from "@/lib/types";
 import { summarizeInquiry } from "@/lib/inquiryPrefill";
 import { declineSummary, parseDecline } from "@/lib/declineReasons";
+import { INQUIRY_DECLINE_REASONS } from "@/lib/inquiryDecline";
+import { useRouter } from "next/navigation";
 import { differenceInCalendarDays, formatDistanceToNowStrict, parseISO } from "date-fns";
 
 type BookingWithClient = Booking & { clients: Client | null };
@@ -23,6 +25,9 @@ function InquiriesContent() {
   const [inquiries, setInquiries] = useState<BookingWithClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [quotes, setQuotes] = useState<Record<string, QuoteInfo>>({});
+  const router = useRouter();
+  const [declining, setDeclining] = useState<BookingWithClient | null>(null);
+  const [declineBusy, setDeclineBusy] = useState(false);
 
   async function load() {
     const { data } = await supabase.from("bookings").select("*, clients(*)").eq("status", "inquiry");
@@ -65,8 +70,58 @@ function InquiriesContent() {
     if (error) load();
   }
 
+  // Stylist turns the inquiry down: it moves to Projects > Cancelled, with her reason saved.
+  async function declineInquiry(b: BookingWithClient, code: (typeof INQUIRY_DECLINE_REASONS)[number], sendEmail: boolean) {
+    setDeclineBusy(true);
+    const details = { ...((b.inquiry_details as Record<string, unknown>) ?? {}), declined_by_stylist: { reason: code.code, label: code.label, at: new Date().toISOString() } };
+    const { error } = await supabase.from("bookings").update({ status: "cancelled", inquiry_details: details }).eq("id", b.id);
+    setDeclineBusy(false);
+    if (error) {
+      window.alert("Couldn't decline this inquiry. Please try again.");
+      return;
+    }
+    setInquiries((list) => list.filter((x) => x.id !== b.id));
+    setDeclining(null);
+    if (sendEmail) router.push(`/emails?booking=${b.id}&template=${encodeURIComponent(code.template)}`);
+  }
+
   return (
     <div>
+      {declining && (
+        <div className="fixed inset-0 z-50 bg-charcoal/50 flex items-center justify-center px-4" onClick={() => setDeclining(null)}>
+          <div className="bg-white w-full max-w-md p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-gold">Decline inquiry</p>
+            <h2 className="font-serif text-xl mt-1 mb-1">{declining.clients?.bride_name ?? "This inquiry"}</h2>
+            <p className="text-sm text-charcoal/60 mb-4">
+              Pick the reason. We&apos;ll move her to Cancelled and open a kind, ready-to-edit email you can send.
+            </p>
+            <div className="space-y-2">
+              {INQUIRY_DECLINE_REASONS.map((r) => (
+                <button
+                  key={r.code}
+                  disabled={declineBusy}
+                  onClick={() => declineInquiry(declining, r, true)}
+                  className="w-full text-left border border-charcoal/20 px-4 py-3 text-sm hover:bg-wine hover:text-ivory hover:border-wine disabled:opacity-50"
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between items-center mt-5 text-sm">
+              <button onClick={() => setDeclining(null)} className="text-charcoal/60 hover:underline">
+                Cancel
+              </button>
+              <button
+                disabled={declineBusy}
+                onClick={() => declineInquiry(declining, INQUIRY_DECLINE_REASONS[4], false)}
+                className="text-charcoal/60 hover:underline disabled:opacity-50"
+              >
+                Decline without an email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
         <h1 className="font-script text-4xl leading-tight">Inquiries</h1>
         <Link href="/bookings" className="text-sm text-gold hover:underline">
@@ -202,6 +257,14 @@ function InquiriesContent() {
                       className="border border-red-200 text-red-700 rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-red-50"
                     >
                       Close inquiry
+                    </button>
+                  )}
+                  {!quotes[b.id] && (
+                    <button
+                      onClick={() => setDeclining(b)}
+                      className="border border-red-200 text-red-700 rounded-md px-3 py-1.5 text-xs whitespace-nowrap shrink-0 hover:bg-red-50"
+                    >
+                      Decline
                     </button>
                   )}
                   <button

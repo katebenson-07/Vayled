@@ -193,6 +193,40 @@ Warmly,
 {{studio_name}}`,
   },
   {
+    name: "Inquiry declined: Date unavailable",
+    subject: "Your wedding on {{wedding_date}}",
+    body: `Hi {{bride_name}},
+
+Thank you so much for thinking of {{studio_name}} for your wedding on {{wedding_date}}. Congratulations! I'm so sorry to say I'm not available for your date, and I would hate for you to wait on me.
+
+I would love to help you find the right artist. If it helps, I'm happy to recommend a few trusted stylists, so just reply and let me know. And if your date ever changes, I would be glad to hear from you again.
+
+Wishing you the most beautiful day!
+{{studio_name}}`,
+  },
+  {
+    name: "Inquiry declined: Outside service area",
+    subject: "Your wedding at {{venue}}",
+    body: `Hi {{bride_name}},
+
+Thank you for reaching out about your wedding at {{venue}} on {{wedding_date}}. Congratulations!
+
+Unfortunately, your venue is outside the area I'm able to serve, so I won't be able to take on your wedding. I'm sorry I can't be there. If you'd like, reply and I'll gladly point you to a few artists I trust who work near you.
+
+Wishing you the most beautiful day!
+{{studio_name}}`,
+  },
+  {
+    name: "Inquiry declined: Not a fit",
+    subject: "Thank you for your inquiry",
+    body: `Hi {{bride_name}},
+
+Thank you so much for considering {{studio_name}} for your wedding. Congratulations! After looking at the details, I don't think I'm the right fit for your day, and I want you to have an artist who is perfect for it.
+
+I'm glad to recommend a few stylists I trust if you reply. Wishing you a wonderful wedding!
+{{studio_name}}`,
+  },
+  {
     name: "Preview prep questionnaire",
     subject: "A few quick questions before your preview",
     body: `Hi {{bride_name}},
