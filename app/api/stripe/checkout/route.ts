@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   }
   const plan = body.plan;
   const interval = body.interval;
-  if (!plan || !["solo", "pro", "studio"].includes(plan) || !interval || !["month", "year"].includes(interval)) {
+  if (!plan || !["vayled"].includes(plan) || !interval || !["month", "year"].includes(interval)) {
     return NextResponse.json({ error: "Pick a plan." }, { status: 400 });
   }
   const price = priceIdFor(plan, interval);

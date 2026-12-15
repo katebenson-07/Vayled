@@ -10,11 +10,9 @@ ABOUT VAYLED
 Vayled is a CRM built for bridal hair and makeup studios. It runs on the web at www.vayled.com and as an iPhone/Android app (the app shows the same site, so updates appear automatically). Vayled is in a founding beta and opens to the public on December 15, 2026. Until then, people join the waitlist on the website and are let in as spots open. Studios who join during the beta keep today's founding rate.
 
 PRICING (after beta; previews may change before public launch)
-- Solo: $29/month, 1 stylist.
-- Pro: $49/month, up to 10 stylists. Most popular.
-- Studio: $99/month, unlimited stylists, lead and assist roles, plus elite features (white-labeled bride portal, client preference profiles, polished contract and e-signature experience, VIP booking flags, shareable day-of timeline link for planners and venues, branded PDF exports, referral and repeat-client tracking).
+- One plan: $49/month, everything included, for a solo stylist or a whole team. Founding members keep their rate.
 - Vayled never takes a percentage of a studio's bookings or payments. Studios pay one flat subscription. The only fee on a card payment is Stripe's standard card processing fee, which goes to Stripe, not Vayled. (Collecting client payments through Vayled invoices is planned but not available yet; for now payments are marked paid by hand.)
-- Yearly billing: pay for 10 months, get 12 (2 months free). Solo $290/year, Pro $490/year, Studio $990/year.
+- Yearly billing: pay for 10 months, get 12 (2 months free). $490/year.
 - Discount codes can be entered on the pricing page or the waitlist form. Types are percent off or free months. Codes can expire or have limited uses.
 - The beta is free and needs no credit card.
 
@@ -57,7 +55,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ["cost", "price", "pricing", "how much", "plan", "$", "subscription", "pay for"],
     answer:
-      "Vayled is free during the founding beta. After beta, plans are Solo $29/month (1 stylist), Pro $49/month (up to 10 stylists), and Studio $99/month (unlimited stylists plus elite features). Yearly billing gives you 2 months free: Solo $290, Pro $490, Studio $990 per year. Studios who join during the beta keep the founding rate.",
+      "Vayled is free during the founding beta. After beta there is one plan, $49/month with everything included for your whole team. Yearly billing gives you 2 months free: $490 per year. Studios who join during the beta keep the founding rate.",
   },
   {
     keywords: ["yearly", "annual", "discount", "code", "promo", "coupon"],

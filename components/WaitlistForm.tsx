@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
-const TIERS = ["Solo", "Pro", "Studio"] as const;
+const TIERS = ["Vayled"] as const;
 type Tier = (typeof TIERS)[number];
 
 export default function WaitlistForm({
@@ -82,7 +82,7 @@ export default function WaitlistForm({
       onSubmit={handleSubmit}
       className={`flex flex-col gap-3 max-w-md ${showTier ? "" : "sm:flex-row"}`}
     >
-      {showTier && (
+      {showTier && TIERS.length > 1 && (
         <div className="mb-1">
           <p className={`text-xs mb-2 ${dark ? "text-beige/70" : "text-charcoal/60"}`}>
             Which plan are you most interested in?

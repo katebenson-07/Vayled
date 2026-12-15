@@ -112,7 +112,7 @@ export default function PricingPlans({
         </div>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
+      <div className={`grid gap-6 mx-auto items-stretch ${plans.length === 1 ? "max-w-md" : "md:grid-cols-3 max-w-5xl"}`}>
         {plans.map((plan) => {
           const full = yearly ? plan.price * YEARLY_MONTHS_CHARGED : plan.price;
           const now = priceFor(plan.price);

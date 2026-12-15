@@ -13,9 +13,7 @@ type Sub = {
 };
 
 const PLANS = [
-  { key: "solo", name: "Solo", monthly: 29, blurb: "1 stylist" },
-  { key: "pro", name: "Pro", monthly: 49, blurb: "Up to 10 stylists" },
-  { key: "studio", name: "Studio", monthly: 99, blurb: "Unlimited stylists + elite features" },
+  { key: "vayled", name: "Vayled", monthly: 49, blurb: "Everything included, for your whole team" },
 ] as const;
 
 const STATUS_LABEL: Record<string, string> = {
@@ -108,7 +106,7 @@ export default function BillingPanel() {
       ) : (
         <>
           <p className="text-charcoal/60">
-            Choose a plan. Your free trial starts now and your card isn&apos;t charged until it ends. We never take a
+            Start your free trial. Your free trial starts now and your card isn&apos;t charged until it ends. We never take a
             cut of your payments.
           </p>
           <div className="inline-flex border border-charcoal/20 text-[11px] uppercase tracking-[0.2em]">
@@ -125,7 +123,7 @@ export default function BillingPanel() {
               Yearly · 2 months free
             </button>
           </div>
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid max-w-sm gap-4">
             {PLANS.map((p) => (
               <div key={p.key} className="border border-charcoal/10 p-5 flex flex-col">
                 <p className="font-serif text-base">{p.name}</p>

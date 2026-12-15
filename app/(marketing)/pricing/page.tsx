@@ -26,43 +26,15 @@ const CORE_FEATURES = [
   "Inquiry form & smart reminders",
 ];
 
-// Studio-exclusive: the "elite/concierge" layer on top of the core CRM.
-// Unlike Solo/Pro, Studio isn't just more stylists — it's the tier built for
-// high-end, white-glove studios, so it gets a distinct set of features
-// instead of the old "every plan gets every feature" model.
-const ELITE_FEATURES = [
-  "White-labeled bride portal with your own branding",
-  "Client preference profiles (allergies, hair type, trial notes)",
-  "Polished digital contract & e-signature experience",
-  "VIP / priority booking flags with discretion notes",
-  "Shareable day-of timeline link for planners & venues",
-  "Branded PDF exports for contracts, invoices & timelines",
-  "Concierge welcome moment for new bookings",
-  "Referral & repeat-client tracking",
-];
-
+// One plan for now: everything included, any team size. Tiers can come back
+// once we see how studios actually use Vayled.
 const PLANS = [
   {
-    name: "Solo",
-    price: 29,
-    blurb: "For solo stylists running their own bookings.",
-    stylists: "1 stylist",
-  },
-  {
-    name: "Pro",
+    name: "Vayled",
     price: 49,
-    blurb: "For growing teams building out their stylist roster.",
-    stylists: "Up to 10 stylists",
-    tag: "Most popular",
-  },
-  {
-    name: "Studio",
-    price: 99,
-    blurb: "For high-end studios who want the full concierge experience.",
-    stylists: "Unlimited stylists, lead & assist roles",
-    tag: "Best for studios",
-    elevated: true,
-    elite: true,
+    blurb: "Everything included, for one stylist or your whole team.",
+    stylists: "Your whole team, one price",
+    tag: "Founding rate",
   },
 ];
 
@@ -111,13 +83,12 @@ export default function PricingPage() {
             <p className="text-xs uppercase tracking-widest-lg text-gold mb-3">After beta</p>
             <h2 className="font-serif text-2xl md:text-3xl text-charcoal mb-3">What plans will look like once beta ends</h2>
             <p className="text-charcoal/70">
-              Solo and Pro cover the full core CRM. Studio adds our elite, concierge-level features on top —
-              white-labeled branding, VIP handling, and more — along with unlimited stylists. Join now and
-              today&apos;s founding rate is locked in for your studio.
+              One plan, everything included, whether you work alone or lead a team. Join now and today&apos;s
+              founding rate is locked in for your studio.
             </p>
           </div>
 
-          <PricingPlans plans={PLANS} coreFeatures={CORE_FEATURES} eliteFeatures={ELITE_FEATURES} />
+          <PricingPlans plans={PLANS} coreFeatures={CORE_FEATURES} eliteFeatures={[]} />
 
           <div className="max-w-2xl mx-auto mt-14 text-center">
             <p className="text-xs uppercase tracking-widest-lg text-gold mb-3">No cut of your payments</p>

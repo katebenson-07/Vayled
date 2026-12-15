@@ -59,7 +59,8 @@ export function verifyStripeSignature(payload: string, header: string | null, se
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export type PlanKey = "solo" | "pro" | "studio";
+// One plan for now: everything included, any team size. Add more keys here when tiers come back.
+export type PlanKey = "vayled";
 export type IntervalKey = "month" | "year";
 
 export function priceIdFor(plan: PlanKey, interval: IntervalKey): string | undefined {
@@ -67,7 +68,7 @@ export function priceIdFor(plan: PlanKey, interval: IntervalKey): string | undef
 }
 
 export function planFromPriceId(priceId: string): { plan: PlanKey; interval: IntervalKey } | null {
-  for (const plan of ["solo", "pro", "studio"] as PlanKey[]) {
+  for (const plan of ["vayled"] as PlanKey[]) {
     for (const interval of ["month", "year"] as IntervalKey[]) {
       if (priceIdFor(plan, interval) === priceId) return { plan, interval };
     }
