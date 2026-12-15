@@ -9,7 +9,7 @@ import { stripeRequest, priceIdFor, PlanKey, IntervalKey } from "@/lib/stripeSer
  */
 export async function POST(req: NextRequest) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  if (!token) return NextResponse.json({ error: "Please sign in first. (no login token was sent)" }, { status: 401 });
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey || !process.env.STRIPE_SECRET_KEY) {
     return NextResponse.json({ error: "Billing isn't set up yet." }, { status: 501 });
@@ -31,7 +31,13 @@ export async function POST(req: NextRequest) {
 
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL as string, serviceKey);
   const { data: userData, error } = await admin.auth.getUser(token);
-  if (error || !userData.user) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  if (error || !userData.user) {
+    console.error("stripe/checkout auth failed:", error?.message, error?.status);
+    return NextResponse.json(
+      { error: `Please sign in first.${error?.message ? ` (${error.message})` : ""}` },
+      { status: 401 }
+    );
+  }
   const user = userData.user;
 
   try {
