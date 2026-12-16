@@ -10,11 +10,38 @@ import WaitlistModal from "@/components/WaitlistModal";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = useState<"signin" | "signup">(searchParams.get("mode") === "signup" ? "signup" : "signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "waitlist">(
+    searchParams.get("mode") === "signup" ? "signup" : "signin"
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [code, setCode] = useState(searchParams.get("code") ?? "");
+  const [website, setWebsite] = useState(""); // honeypot
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  async function handleSignup(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, email, password, name, website }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? "Couldn't create your account.");
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      router.replace("/dashboard");
+    } catch (err: any) {
+      setError(err.message ?? "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,11 +106,83 @@ function LoginForm() {
                   className="text-sm text-charcoal/60 hover:text-charcoal"
                   onClick={() => setMode("signup")}
                 >
-                  Don&apos;t have an account? Join the waitlist
+                  Have an invite code? Create account
                 </button>
                 <Link href="/forgot-password" className="text-sm text-charcoal/60 hover:text-charcoal">
                   Forgot password?
                 </Link>
+              </div>
+            </>
+          ) : mode === "signup" ? (
+            <>
+              <p className="text-sm text-charcoal/60 mb-1">Create your studio account</p>
+              <p className="text-sm text-charcoal/60 mb-6">
+                Vayled is in private beta. Enter the invite code you were given.
+              </p>
+              <form onSubmit={handleSignup} className="space-y-4">
+                <div>
+                  <label className="block text-sm mb-1">Invite code</label>
+                  <input
+                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30 uppercase"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm mb-1">Your name</label>
+                  <input
+                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm mb-1">Email</label>
+                  <input
+                    type="email"
+                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm mb-1">Password</label>
+                  <input
+                    type="password"
+                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={8}
+                  />
+                </div>
+                {/* honeypot */}
+                <input
+                  tabIndex={-1}
+                  autoComplete="off"
+                  className="hidden"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  aria-hidden="true"
+                />
+                {error && <p className="text-sm text-red-600">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-charcoal text-ivory rounded-md py-2 hover:bg-charcoal/90 disabled:opacity-50 uppercase text-xs tracking-widest-lg"
+                >
+                  {loading ? "Please wait..." : "Create account"}
+                </button>
+              </form>
+              <div className="flex items-center justify-between mt-4">
+                <button className="text-sm text-charcoal/60 hover:text-charcoal" onClick={() => setMode("signin")}>
+                  Already have an account? Sign in
+                </button>
+                <button className="text-sm text-charcoal/60 hover:text-charcoal" onClick={() => setMode("waitlist")}>
+                  No code? Join the waitlist
+                </button>
               </div>
             </>
           ) : (

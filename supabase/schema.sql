@@ -1785,3 +1785,63 @@ end;
 $$;
 
 grant execute on function get_public_availability(uuid, date, date) to anon, authenticated;
+
+-- ===== Invite-code signup =====
+-- Invite-code signup. Run once in Supabase > SQL Editor.
+-- Codes are only readable/usable by the server (service role); the table is
+-- locked to everyone else.
+
+create table if not exists invite_codes (
+  code text primary key,
+  max_uses int not null default 1,
+  uses int not null default 0,
+  active boolean not null default true,
+  note text,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists invite_codes_code_upper on invite_codes (upper(code));
+alter table invite_codes enable row level security;
+-- (no policies on purpose: only the service role can touch this table)
+
+-- Atomically uses one seat of a code. Returns true if the code was valid.
+create or replace function consume_invite_code(p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare n int;
+begin
+  update invite_codes
+     set uses = uses + 1
+   where upper(code) = upper(trim(p_code))
+     and active
+     and uses < max_uses;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- Gives a seat back (used if account creation fails after the code was used).
+create or replace function release_invite_code(p_code text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update invite_codes set uses = greatest(uses - 1, 0) where upper(code) = upper(trim(p_code));
+$$;
+
+revoke all on function consume_invite_code(text) from public, anon, authenticated;
+revoke all on function release_invite_code(text) from public, anon, authenticated;
+grant execute on function consume_invite_code(text) to service_role;
+grant execute on function release_invite_code(text) to service_role;
+
+-- Your first code (change the name/uses to whatever you like):
+insert into invite_codes (code, max_uses, note)
+values ('VAYLED-BETA', 50, 'Dec launch beta')
+on conflict do nothing;
+
+-- To add more later:
+--   insert into invite_codes (code, max_uses, note) values ('SOMENAME', 1, 'for Jane');
+-- To turn one off:
+--   update invite_codes set active = false where code = 'VAYLED-BETA';
