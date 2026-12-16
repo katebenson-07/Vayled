@@ -1893,3 +1893,31 @@ grant execute on function get_inquiry_documents(uuid) to anon, authenticated;
 
 -- Remembers that the inquiry confirmation email (with the PDF links) went out.
 alter table clients add column if not exists inquiry_confirmation_sent_at timestamptz;
+
+-- ===== Beta feedback =====
+-- Beta feedback form (vayled.com/feedback). Run once in Supabase > SQL Editor.
+-- Anyone can submit; nobody can read responses through the app. You read them
+-- in Supabase > Table Editor > beta_feedback.
+
+create table if not exists beta_feedback (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  name text,
+  email text,
+  overall int check (overall between 1 and 5),
+  ease_of_setup int check (ease_of_setup between 1 and 5),
+  features_used text[],
+  love text,
+  frustrating text,
+  missing text,
+  price_fair text,
+  price_comment text,
+  bugs text,
+  ok_to_contact boolean not null default false
+);
+
+alter table beta_feedback enable row level security;
+
+drop policy if exists "Public can submit beta feedback" on beta_feedback;
+create policy "Public can submit beta feedback" on beta_feedback
+  for insert to anon, authenticated with check (true);

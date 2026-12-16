@@ -5,7 +5,7 @@ import { stripeRequest, priceIdFor, PlanKey, IntervalKey } from "@/lib/stripeSer
 /**
  * Starts a Stripe Checkout for the signed-in studio's subscription. Applies a
  * Vayled discount code (if given and valid) by creating a matching Stripe
- * coupon, and starts the free trial set in STRIPE_TRIAL_DAYS (default 14).
+ * coupon, and starts the free trial set in STRIPE_TRIAL_DAYS (default 90, i.e. 3 months free for beta).
  */
 export async function POST(req: NextRequest) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
     }
 
     const site = process.env.NEXT_PUBLIC_SITE_URL || "https://www.vayled.com";
-    const trialDays = Number(process.env.STRIPE_TRIAL_DAYS ?? 14);
+    const trialDays = Number(process.env.STRIPE_TRIAL_DAYS ?? 90);
     const session = await stripeRequest<{ url: string }>("POST", "/checkout/sessions", {
       mode: "subscription",
       customer: customerId,

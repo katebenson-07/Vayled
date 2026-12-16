@@ -27,6 +27,7 @@ const DISALLOWED = [
   "/quote",
   "/questionnaire",
   "/inquire",
+  "/feedback",
   "/api",
 ];
 
