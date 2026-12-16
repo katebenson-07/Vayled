@@ -1838,10 +1838,58 @@ grant execute on function release_invite_code(text) to service_role;
 
 -- Your first code (change the name/uses to whatever you like):
 insert into invite_codes (code, max_uses, note)
-values ('VAYLED-BETA', 50, 'Dec launch beta')
+values ('VAYLED1', 50, 'Dec launch beta')
 on conflict do nothing;
 
 -- To add more later:
 --   insert into invite_codes (code, max_uses, note) values ('SOMENAME', 1, 'for Jane');
 -- To turn one off:
---   update invite_codes set active = false where code = 'VAYLED-BETA';
+--   update invite_codes set active = false where code = 'VAYLED1';
+
+-- ===== PDF guides =====
+-- PDF guides: studios upload PDFs, show them on the public inquiry form, and
+-- attach them (as download links) to emails. Run once in Supabase > SQL Editor.
+
+-- Public bucket (PDFs are meant to be shared; file names are unguessable).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('studio-documents', 'studio-documents', true, 10485760, array['application/pdf'])
+on conflict (id) do update
+  set public = true, file_size_limit = 10485760, allowed_mime_types = array['application/pdf'];
+
+drop policy if exists "Studios manage their own document files" on storage.objects;
+create policy "Studios manage their own document files" on storage.objects
+  for all
+  using (bucket_id = 'studio-documents' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'studio-documents' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create table if not exists studio_documents (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null,
+  file_path text not null,
+  size_bytes int,
+  show_on_inquiry boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table studio_documents enable row level security;
+
+drop policy if exists "Studios manage their own documents" on studio_documents;
+create policy "Studios manage their own documents" on studio_documents
+  for all using (studio_id = auth.uid()) with check (studio_id = auth.uid());
+
+-- Brides (not signed in) can see only the PDFs marked "show on inquiry form".
+create or replace function get_inquiry_documents(p_studio uuid)
+returns table (name text, file_path text)
+language sql
+security definer
+set search_path = public
+as $$
+  select d.name, d.file_path
+    from studio_documents d
+   where d.studio_id = p_studio and d.show_on_inquiry
+   order by d.created_at;
+$$;
+grant execute on function get_inquiry_documents(uuid) to anon, authenticated;
+
+-- Remembers that the inquiry confirmation email (with the PDF links) went out.
+alter table clients add column if not exists inquiry_confirmation_sent_at timestamptz;

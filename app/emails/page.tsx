@@ -11,6 +11,7 @@ import { buildMergeContext, applyTemplate } from "@/lib/merge";
 import { sendEmail, openMailto } from "@/lib/sendEmail";
 import { format } from "date-fns";
 import { DEFAULT_TEMPLATES } from "@/lib/emailTemplates";
+import { StudioDocument, documentLinksText } from "@/lib/documents";
 
 type BookingWithClient = Booking & { clients: Client | null };
 type SentRow = {
@@ -39,6 +40,8 @@ function EmailsContent() {
   const [templateId, setTemplateId] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [docs, setDocs] = useState<StudioDocument[]>([]);
+  const [pickedDocs, setPickedDocs] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
@@ -95,6 +98,8 @@ function EmailsContent() {
           setBody(applyTemplate(wanted.body, context));
         }
       }
+      const { data: docRows } = await supabase.from("studio_documents").select("*").order("created_at");
+      setDocs((docRows as StudioDocument[]) ?? []);
       await loadSent();
       setLoading(false);
     }
@@ -134,10 +139,11 @@ function EmailsContent() {
     setSending(true);
     setStatus(null);
     const templateName = templates.find((t) => t.id === templateId)?.name ?? "Custom message";
+    const fullBody = body + documentLinksText(docs.filter((d) => pickedDocs.includes(d.id)));
     const result = await sendEmail({
       to: client.email,
       subject,
-      body,
+      body: fullBody,
       replyTo: studioContactEmail,
       fromName: studioName,
       bookingId: selected.id,
@@ -148,8 +154,9 @@ function EmailsContent() {
       setSubject("");
       setBody("");
       setTemplateId("");
+      setPickedDocs([]);
     } else if (result.reason === "not_configured") {
-      openMailto(client.email, subject, body);
+      openMailto(client.email, subject, fullBody);
       const { data: userData } = await supabase.auth.getUser();
       await supabase
         .from("sent_emails")
@@ -244,6 +251,36 @@ function EmailsContent() {
               className="w-full border border-charcoal/20 rounded-md px-3 py-2 focus:outline-none focus:border-charcoal/30"
             />
           </label>
+          <div className="text-sm">
+            <span className="block text-charcoal/60 mb-1">Attach PDF guides</span>
+            {docs.length === 0 ? (
+              <p className="text-xs text-charcoal/50">
+                No PDFs yet.{" "}
+                <Link href="/inquiry-settings?tab=inquiry" className="text-gold hover:underline">
+                  Upload some in Settings
+                </Link>{" "}
+                (great for bridal preview and wedding week info).
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                  {docs.map((d) => (
+                    <label key={d.id} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={pickedDocs.includes(d.id)}
+                        onChange={(e) =>
+                          setPickedDocs((p) => (e.target.checked ? [...p, d.id] : p.filter((x) => x !== d.id)))
+                        }
+                      />
+                      {d.name}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-charcoal/50 mt-1">Added to the email as download links.</p>
+              </>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             <button
               onClick={send}

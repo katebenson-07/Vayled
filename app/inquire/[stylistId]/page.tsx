@@ -4,6 +4,32 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import Logo from "@/components/Logo";
+import { documentUrl } from "@/lib/documents";
+
+function GuideLinks({ guides, dark }: { guides: { name: string; url: string }[]; dark?: boolean }) {
+  if (guides.length === 0) return null;
+  return (
+    <div className={dark ? "mt-6 text-left" : "mb-6"}>
+      <p className={`text-xs uppercase tracking-widest-lg mb-2 ${dark ? "text-beige/70" : "text-charcoal/50"}`}>
+        Download our guides
+      </p>
+      <ul className="space-y-1.5">
+        {guides.map((g) => (
+          <li key={g.url}>
+            <a
+              href={g.url}
+              target="_blank"
+              rel="noreferrer"
+              className={`text-sm underline underline-offset-4 ${dark ? "text-ivory hover:opacity-80" : "text-charcoal hover:opacity-70"}`}
+            >
+              {g.name} (PDF)
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 import { CustomQuestion, InquiryFormSettings } from "@/lib/types";
 
 const DEFAULT_SETTINGS: Omit<InquiryFormSettings, "studio_id" | "updated_at"> = {
@@ -45,6 +71,7 @@ export default function PublicInquiryPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [guides, setGuides] = useState<{ name: string; url: string }[]>([]);
   const [company, setCompany] = useState(""); // honeypot — real visitors never see or fill this
   const [loadedAt] = useState(() => Date.now());
 
@@ -80,6 +107,13 @@ export default function PublicInquiryPage() {
       setSettingsLoaded(true);
     }
     loadSettings();
+  }, [stylistId]);
+
+  useEffect(() => {
+    supabase.rpc("get_inquiry_documents", { p_studio: stylistId }).then(({ data }) => {
+      const rows = (data as { name: string; file_path: string }[] | null) ?? [];
+      setGuides(rows.map((r) => ({ name: r.name, url: documentUrl(r.file_path) })));
+    });
   }, [stylistId]);
 
   function update(key: string, value: string) {
@@ -170,6 +204,14 @@ export default function PublicInquiryPage() {
       setError("Your info was saved, but something went wrong finishing your inquiry. We'll still be in touch!");
       return;
     }
+    // Email her the studio's PDF guides (server only sends if the studio has some).
+    if (form.email && guides.length > 0) {
+      fetch("/api/inquiry-confirmation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId, stylistId }),
+      }).catch(() => {});
+    }
     setDone(true);
   }
 
@@ -186,6 +228,7 @@ export default function PublicInquiryPage() {
           <p className="text-beige/80">
             Your inquiry has been received. We&apos;re so excited to hear about your day and will be in touch soon.
           </p>
+          <GuideLinks guides={guides} dark />
         </div>
       </div>
     );
@@ -201,6 +244,7 @@ export default function PublicInquiryPage() {
         <div className="bg-ivory rounded-xl p-8">
           <h1 className="font-serif text-2xl text-charcoal mb-1">{settings.welcome_heading}</h1>
           <p className="text-sm text-charcoal/60 mb-6">{settings.welcome_message}</p>
+          <GuideLinks guides={guides} />
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="hidden" aria-hidden="true">
               <label>

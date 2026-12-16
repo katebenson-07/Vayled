@@ -11,6 +11,7 @@ import EmailTemplateLibrary from "@/components/EmailTemplateLibrary";
 import QuestionnaireBuilder from "@/components/QuestionnaireBuilder";
 import ContractSettings from "@/components/ContractSettings";
 import { isNativeApp } from "@/lib/native";
+import DocumentsManager from "@/components/DocumentsManager";
 import { supabase } from "@/lib/supabaseClient";
 import { AppointmentLocation, AppointmentType, CustomQuestion, InquiryFormSettings, ServiceCatalogItem, StudioSettings } from "@/lib/types";
 import { loadAppointmentLocations, loadAppointmentTypes } from "@/lib/appointmentTypes";
@@ -475,6 +476,8 @@ function InquirySettingsContent() {
           </button>
         </div>
       </section>
+
+      <DocumentsManager />
 
       <section className="bg-white border border-charcoal/10 rounded-xl p-6">
         <h2 className="font-serif text-lg mb-4">Inquiry form welcome text</h2>

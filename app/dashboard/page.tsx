@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import Logo from "@/components/Logo";
+import WelcomeGuide from "@/components/WelcomeGuide";
 import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client, Payment, PartyMember, TrialSession, EmailTemplate, SentEmail } from "@/lib/types";
 import { fetchInboxItems, InboxItem } from "@/lib/inbox";
@@ -47,6 +48,7 @@ function titleCase(s: string) {
 }
 
 function DashboardContent() {
+  const [guideOpen, setGuideOpen] = useState(false);
   const [greetingName, setGreetingName] = useState("there");
   const [studioName, setStudioName] = useState<string | null>(null);
   const [bookings, setBookings] = useState<BookingWithClient[]>([]);
@@ -393,6 +395,7 @@ function DashboardContent() {
 
   return (
     <div className="space-y-8">
+      <WelcomeGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
       <Logo size="lg" tagline className="text-charcoal" />
 
       <div className="flex items-start justify-between flex-wrap gap-4">
@@ -402,12 +405,20 @@ function DashboardContent() {
           </h1>
           <p className="text-xs uppercase tracking-widest-lg text-charcoal/50">{format(now, "EEEE, MMMM d, yyyy")}</p>
         </div>
-        <Link
-          href="/clients"
-          className="bg-charcoal text-ivory rounded-md px-5 py-2.5 text-sm uppercase tracking-wide hover:opacity-90"
-        >
-          + New booking
-        </Link>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setGuideOpen(true)}
+            className="text-xs uppercase tracking-widest-lg text-charcoal/60 hover:text-charcoal underline underline-offset-4"
+          >
+            Getting started
+          </button>
+          <Link
+            href="/clients"
+            className="bg-charcoal text-ivory rounded-md px-5 py-2.5 text-sm uppercase tracking-wide hover:opacity-90"
+          >
+            + New booking
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
