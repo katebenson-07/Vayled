@@ -87,6 +87,8 @@ export async function POST(req: NextRequest) {
       customer: customerId,
       client_reference_id: user.id,
       line_items: [{ price, quantity: 1 }],
+      // Vayled is the seller; opt out of Stripe Managed Payments (needs tax codes).
+      managed_payments: { enabled: false },
       ...(discounts ? { discounts } : {}),
       subscription_data: {
         metadata: { studio_id: user.id },
