@@ -1921,3 +1921,8 @@ alter table beta_feedback enable row level security;
 drop policy if exists "Public can submit beta feedback" on beta_feedback;
 create policy "Public can submit beta feedback" on beta_feedback
   for insert to anon, authenticated with check (true);
+
+-- ===== Trial-ending reminder =====
+-- Remembers that a studio has been emailed its "trial ends soon" reminder.
+-- Run once in Supabase > SQL Editor.
+alter table studio_subscriptions add column if not exists trial_reminder_sent_at timestamptz;
