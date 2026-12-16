@@ -15,7 +15,8 @@ function LoginForm() {
   );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [code, setCode] = useState(searchParams.get("code") ?? "");
   const [website, setWebsite] = useState(""); // honeypot
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ function LoginForm() {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, email, password, name, website }),
+        body: JSON.stringify({ code, email, password, firstName, lastName, website }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Couldn't create your account.");
@@ -129,13 +130,26 @@ function LoginForm() {
                     required
                   />
                 </div>
-                <div>
-                  <label className="block text-sm mb-1">Your name</label>
-                  <input
-                    className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm mb-1">First name</label>
+                    <input
+                      className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      autoComplete="given-name"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm mb-1">Last name</label>
+                    <input
+                      className="w-full border border-charcoal/20 rounded-md px-3 py-2 bg-white focus:outline-none focus:border-charcoal/30"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      autoComplete="family-name"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm mb-1">Email</label>

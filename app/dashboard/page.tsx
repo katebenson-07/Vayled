@@ -77,8 +77,9 @@ function DashboardContent() {
           .maybeSingle();
         setStudioName(profile?.studio_name ?? null);
         setStudioContactEmail(profile?.contact_email ?? null);
-        const name = profile?.studio_name?.split(" ")[0] || userData.user.email?.split("@")[0] || "there";
-        setGreetingName(titleCase(name));
+        const meta = userData.user.user_metadata as { first_name?: string } | undefined;
+        const name = meta?.first_name?.trim() || profile?.studio_name?.split(" ")[0] || "";
+        setGreetingName(name ? titleCase(name) : "");
       }
 
       const [
@@ -401,7 +402,7 @@ function DashboardContent() {
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <h1 className="font-serif text-2xl mb-1">
-            {greeting}, {greetingName}
+            {greetingName ? `${greeting}, ${greetingName}` : greeting}
           </h1>
           <p className="text-xs uppercase tracking-widest-lg text-charcoal/50">{format(now, "EEEE, MMMM d, yyyy")}</p>
         </div>

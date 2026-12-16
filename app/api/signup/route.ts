@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!serviceKey || !url) return NextResponse.json({ error: "Signup isn't available yet." }, { status: 501 });
 
-  let body: { code?: string; email?: string; password?: string; name?: string; website?: string };
+  let body: { code?: string; email?: string; password?: string; firstName?: string; lastName?: string; website?: string };
   try {
     body = await req.json();
   } catch {
@@ -23,8 +23,10 @@ export async function POST(req: NextRequest) {
   const code = body.code?.trim() ?? "";
   const email = body.email?.trim().toLowerCase() ?? "";
   const password = body.password ?? "";
-  const name = body.name?.trim() ?? "";
+  const firstName = body.firstName?.trim().slice(0, 60) ?? "";
+  const lastName = body.lastName?.trim().slice(0, 60) ?? "";
   if (!code) return NextResponse.json({ error: "Enter your invite code." }, { status: 400 });
+  if (!firstName) return NextResponse.json({ error: "Enter your first name." }, { status: 400 });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
   }
@@ -44,7 +46,11 @@ export async function POST(req: NextRequest) {
     email,
     password,
     email_confirm: true,
-    user_metadata: name ? { full_name: name } : undefined,
+    user_metadata: {
+      first_name: firstName,
+      last_name: lastName || undefined,
+      full_name: [firstName, lastName].filter(Boolean).join(" "),
+    },
   });
   if (error) {
     await admin.rpc("release_invite_code", { p_code: code });
