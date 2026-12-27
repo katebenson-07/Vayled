@@ -1926,3 +1926,38 @@ create policy "Public can submit beta feedback" on beta_feedback
 -- Remembers that a studio has been emailed its "trial ends soon" reminder.
 -- Run once in Supabase > SQL Editor.
 alter table studio_subscriptions add column if not exists trial_reminder_sent_at timestamptz;
+
+-- ===== Contractor tax forms (W-9) =====
+-- Contractor W-9 storage for the Payroll > Tax summary tab.
+-- Run once in Supabase > SQL Editor.
+-- W-9s contain SSNs/EINs, so the bucket is PRIVATE: files can only be opened by
+-- the studio owner (through short-lived signed links).
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('contractor-tax-forms', 'contractor-tax-forms', false, 10485760,
+        array['application/pdf', 'image/png', 'image/jpeg'])
+on conflict (id) do update
+  set public = false, file_size_limit = 10485760,
+      allowed_mime_types = array['application/pdf', 'image/png', 'image/jpeg'];
+
+drop policy if exists "Studios manage their own tax form files" on storage.objects;
+create policy "Studios manage their own tax form files" on storage.objects
+  for all
+  using (bucket_id = 'contractor-tax-forms' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'contractor-tax-forms' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create table if not exists stylist_tax_docs (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  stylist_id uuid not null references stylists(id) on delete cascade,
+  form_type text not null default 'W-9',
+  file_path text not null,
+  file_name text,
+  received_on date not null default current_date,
+  created_at timestamptz not null default now()
+);
+alter table stylist_tax_docs enable row level security;
+
+drop policy if exists "Studios manage their own tax docs" on stylist_tax_docs;
+create policy "Studios manage their own tax docs" on stylist_tax_docs
+  for all using (studio_id = auth.uid()) with check (studio_id = auth.uid());

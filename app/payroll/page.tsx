@@ -7,6 +7,7 @@ import AuthGuard from "@/components/AuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client, Stylist, BookingStylist } from "@/lib/types";
 import { format, parseISO } from "date-fns";
+import PayrollTaxSummary from "@/components/PayrollTaxSummary";
 
 type BookingRow = Booking & { clients: Client | null; booking_stylists: BookingStylist[] };
 
@@ -36,6 +37,7 @@ function PayrollContent() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterId>("all");
   const [stylistFilter, setStylistFilter] = useState<string>("all");
+  const [view, setView] = useState<"payouts" | "tax">("payouts");
 
   useEffect(() => {
     async function load() {
@@ -127,6 +129,15 @@ function PayrollContent() {
   if (loading) return <p className="text-charcoal/60">Loading...</p>;
 
   const payableStylists = stylists.filter((s) => s.is_1099 && Number(s.pay_percentage) > 0);
+  const taxRows = rows.map((r) => ({
+    stylistId: r.stylistId,
+    brideName: r.brideName,
+    weddingDate: r.weddingDate,
+    cut: r.cut,
+    paid: r.paid,
+    paidAt: r.paidAt,
+    role: r.role,
+  }));
 
   return (
     <div className="space-y-8">
@@ -138,6 +149,19 @@ function PayrollContent() {
         </p>
       </div>
 
+      <PageTabs
+        active={view}
+        onChange={(k) => setView(k as "payouts" | "tax")}
+        tabs={[
+          { key: "payouts", label: "Payouts" },
+          { key: "tax", label: "Tax summary" },
+        ]}
+      />
+
+      {view === "tax" && <PayrollTaxSummary rows={taxRows} stylists={stylists} />}
+
+      {view === "payouts" && (
+      <>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="bg-white border border-charcoal/10 rounded-xl p-5">
           <p className="text-xs text-charcoal/50 uppercase tracking-wide mb-1">Owed (unpaid)</p>
@@ -244,6 +268,8 @@ function PayrollContent() {
             );
           })}
         </div>
+      )}
+      </>
       )}
     </div>
   );

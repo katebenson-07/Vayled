@@ -7,14 +7,14 @@ export const SUPPORT_EMAIL = "info@vayled.com";
 
 export const HELP_KNOWLEDGE = `
 ABOUT VAYLED
-Vayled is a CRM built for bridal hair and makeup studios. It runs on the web at www.vayled.com and as an iPhone/Android app (the app shows the same site, so updates appear automatically). Vayled is in a founding beta and opens to the public on December 15, 2026. Until then, people join the waitlist on the website and are let in as spots open. Studios who join during the beta keep today's founding rate.
+Vayled is a CRM built for bridal hair and makeup studios. It runs on the web at www.vayled.com and as an iPhone/Android app (the app shows the same site, so updates appear automatically). Vayled is in a founding beta. Studios join with an invite code on the sign-in page, or join the waitlist on the website and are let in as spots open. Studios who join during the beta keep today's founding rate.
 
 PRICING (after beta; previews may change before public launch)
 - One plan: $49/month, everything included, for a solo stylist or a whole team. Founding members keep their rate.
 - Vayled never takes a percentage of a studio's bookings or payments. Studios pay one flat subscription. The only fee on a card payment is Stripe's standard card processing fee, which goes to Stripe, not Vayled. (Collecting client payments through Vayled invoices is planned but not available yet; for now payments are marked paid by hand.)
 - Yearly billing: pay for 10 months, get 12 (2 months free). $490/year.
 - Discount codes can be entered on the pricing page or the waitlist form. Types are percent off or free months. Codes can expire or have limited uses.
-- The beta is free and needs no credit card.
+- Beta members get their first 3 months free. To start the free months, add a card in Settings > Billing. Nothing is charged until the 3 months are up, then it's $49/month (or $490/year), cancel anytime. Vayled emails a reminder about a week before the trial ends.
 
 FEATURES
 - Bookings and inquiries: a public inquiry form (each studio gets its own link) collects name, wedding date, party size, venue, getting-ready location, email, phone, and optional text-message consent. Inquiries show up in the Inquiries page and the Inbox; booked jobs live on the Bookings page.
@@ -55,7 +55,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ["cost", "price", "pricing", "how much", "plan", "$", "subscription", "pay for"],
     answer:
-      "Vayled is free during the founding beta. After beta there is one plan, $49/month with everything included for your whole team. Yearly billing gives you 2 months free: $490 per year. Studios who join during the beta keep the founding rate.",
+      "There is one plan: $49/month with everything included for your whole team. Beta members get their first 3 months free (add a card in Settings > Billing to start; nothing is charged until the 3 months end). Yearly billing gives you 2 months free: $490 per year.",
   },
   {
     keywords: ["yearly", "annual", "discount", "code", "promo", "coupon"],
@@ -70,7 +70,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ["join", "waitlist", "sign up", "signup", "start", "launch", "when", "beta", "access"],
     answer:
-      "Vayled is in a founding beta and opens to the public on December 15, 2026. Join the waitlist on the website and we'll email you as spots open. The beta is free and needs no credit card.",
+      "Vayled is in a founding beta. If you have an invite code, create your account on the sign-in page. If not, join the waitlist on the website and we'll email you as spots open. Beta members get their first 3 months free.",
   },
   {
     keywords: ["what is", "what does", "what do", "about", "vayled do", "features", "feature"],
