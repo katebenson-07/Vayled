@@ -64,6 +64,7 @@ function DashboardContent() {
   const [quoteAnswers, setQuoteAnswers] = useState<
     { booking_id: string; status: string; decline_reason: string | null; sent_at: string }[]
   >([]);
+  const [reviewBookingIds, setReviewBookingIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -117,6 +118,9 @@ function DashboardContent() {
         .neq("status", "withdrawn")
         .order("sent_at", { ascending: true });
       setQuoteAnswers((quoteData as typeof quoteAnswers) ?? []);
+
+      const { data: reviewRows } = await supabase.from("client_reviews").select("booking_id");
+      setReviewBookingIds(new Set(((reviewRows as { booking_id: string }[]) ?? []).map((r) => r.booking_id)));
 
       // Seeded lazily (same defaults as the Emails page) so reminder "Send"
       // buttons always have a template to look up, even if this is the first
@@ -362,7 +366,32 @@ function DashboardContent() {
       };
     });
 
-  const reminders = [...quoteReminders, ...questionnaireReminders, ...invoiceReminders, ...trialBookingReminders];
+  // Review requests: a few days after the wedding, once, until you've asked.
+  const reviewReminders: Reminder[] = bookings
+    .filter((b) => b.status === "booked" || b.status === "completed")
+    .filter((b) => b.clients?.wedding_date && b.clients.email && !reviewBookingIds.has(b.id))
+    .map((b): Reminder | null => {
+      const daysAgo = differenceInCalendarDays(today, parseISO(b.clients!.wedding_date!));
+      if (daysAgo < 3 || daysAgo > 45) return null;
+      return {
+        id: `review-${b.id}`,
+        name: b.clients?.bride_name ?? "Unknown",
+        message: `Wedding was ${daysAgo} days ago. Ask for a review`,
+        urgent: false,
+        kind: "link" as const,
+        href: `/bookings/${b.id}`,
+        actionLabel: "Request",
+      };
+    })
+    .filter((r): r is Reminder => r !== null);
+
+  const reminders = [
+    ...quoteReminders,
+    ...questionnaireReminders,
+    ...invoiceReminders,
+    ...trialBookingReminders,
+    ...reviewReminders,
+  ];
 
   type FeedRow = {
     id: string;

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
+import ReviewRequest from "@/components/ReviewRequest";
 import { supabase } from "@/lib/supabaseClient";
 import {
   Booking,
@@ -932,6 +933,7 @@ function BookingDetail() {
             )}
           </div>
         </div>
+        {client && <ReviewRequest bookingId={booking?.id ?? id} brideName={client.bride_name} brideEmail={client.email} />}
       </div>
 
       <nav className="flex items-center gap-8 overflow-x-auto whitespace-nowrap border-b border-charcoal/10 text-[11px] uppercase tracking-[0.2em]">

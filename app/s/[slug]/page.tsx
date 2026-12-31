@@ -13,6 +13,7 @@ type PublicSite = {
   availability_public: boolean;
   site: StudioSite;
   guides: { name: string; file_path: string }[];
+  reviews?: { name: string | null; text: string; rating: number }[];
 };
 
 async function getSite(slug: string): Promise<PublicSite | null> {
@@ -50,6 +51,11 @@ export default async function StudioSitePage({ params }: { params: { slug: strin
   const insta = cleanInstagram(site.instagram);
   const showAvail = data.availability_public && site.show_availability;
   const inquire = `/inquire/${studioId}`;
+  // Approved bride reviews first, then any testimonials typed in by hand.
+  const quotes: { quote: string; name: string; rating?: number }[] = [
+    ...(data.reviews ?? []).map((r) => ({ quote: r.text, name: r.name ?? "", rating: r.rating })),
+    ...site.testimonials.map((q) => ({ quote: q.quote, name: q.name })),
+  ];
 
   const btn = {
     backgroundColor: t.accent,
@@ -183,11 +189,16 @@ export default async function StudioSitePage({ params }: { params: { slug: strin
         </section>
       )}
 
-      {site.testimonials.length > 0 && (
+      {quotes.length > 0 && (
         <section className="px-6 md:px-10 py-16 md:py-20" style={{ backgroundColor: t.alt }}>
           <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
-            {site.testimonials.map((q, i) => (
+            {quotes.map((q, i) => (
               <figure key={i} className="text-center px-2">
+                {q.rating ? (
+                  <p className="mb-2 text-lg" style={{ color: t.accent }} aria-label={`${q.rating} out of 5 stars`}>
+                    {"★".repeat(q.rating)}
+                  </p>
+                ) : null}
                 <blockquote className="text-lg leading-relaxed italic mb-3">&ldquo;{q.quote}&rdquo;</blockquote>
                 <figcaption className="text-[11px] uppercase" style={eyebrow}>
                   {q.name}

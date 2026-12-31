@@ -60,6 +60,25 @@ export default function SiteBuilder() {
   const [copied, setCopied] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [docs, setDocs] = useState<StudioDocument[]>([]);
+  const [reviews, setReviews] = useState<
+    {
+      id: string;
+      reviewer_name: string | null;
+      review_text: string | null;
+      rating: number | null;
+      ok_to_share: boolean;
+      show_on_site: boolean;
+    }[]
+  >([]);
+
+  async function toggleReview(id: string, on: boolean) {
+    setReviews((rs) => rs.map((r) => (r.id === id ? { ...r, show_on_site: on } : r)));
+    const { error } = await supabase.from("client_reviews").update({ show_on_site: on }).eq("id", id);
+    if (error) {
+      setReviews((rs) => rs.map((r) => (r.id === id ? { ...r, show_on_site: !on } : r)));
+      setMsg({ kind: "error", text: "Couldn't update that review. Please try again." });
+    }
+  }
 
   async function toggleDoc(id: string, on: boolean) {
     setDocs((ds) => ds.map((d) => (d.id === id ? { ...d, show_on_site: on } : d)));
@@ -81,6 +100,12 @@ export default function SiteBuilder() {
       if (!uid) return;
       const { data: docRows } = await supabase.from("studio_documents").select("*").order("created_at");
       setDocs((docRows as StudioDocument[]) ?? []);
+      const { data: reviewRows } = await supabase
+        .from("client_reviews")
+        .select("id, reviewer_name, review_text, rating, ok_to_share, show_on_site")
+        .eq("status", "submitted")
+        .order("submitted_at", { ascending: false });
+      setReviews((reviewRows as typeof reviews) ?? []);
       const { data } = await supabase.from("studio_sites").select("*").eq("studio_id", uid).maybeSingle();
       if (data) {
         setSite({ ...EMPTY, ...(data as StudioSite) });
@@ -378,6 +403,36 @@ export default function SiteBuilder() {
           <button type="button" onClick={() => set("testimonials", [...site.testimonials, { quote: "", name: "" }])} className="text-sm underline underline-offset-4">
             + Add a testimonial
           </button>
+        )}
+      </Card>
+
+      <Card
+        title="Bride reviews"
+        hint="After a wedding, tap Request review on her booking page. Her review lands here, and you choose which ones go on your site. Reviews save right away."
+      >
+        {reviews.length === 0 ? (
+          <p className="text-sm text-charcoal/60">No reviews yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {reviews.map((r) => (
+              <div key={r.id} className="border border-charcoal/10 rounded-md p-3 text-sm space-y-2">
+                <p>
+                  <span>{"★".repeat(r.rating ?? 0)}</span>
+                  <span className="text-charcoal/20">{"★".repeat(5 - (r.rating ?? 0))}</span>
+                  <span className="text-charcoal/60 ml-2">{r.reviewer_name}</span>
+                </p>
+                <p className="text-charcoal/80 whitespace-pre-line">{r.review_text}</p>
+                {r.ok_to_share ? (
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={r.show_on_site} onChange={(e) => toggleReview(r.id, e.target.checked)} />
+                    Show on my website
+                  </label>
+                ) : (
+                  <p className="text-xs text-charcoal/50">She asked that this review not be shared publicly.</p>
+                )}
+              </div>
+            ))}
+          </div>
         )}
       </Card>
 

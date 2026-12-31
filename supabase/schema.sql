@@ -2087,3 +2087,123 @@ grant execute on function get_public_site(text) to anon, authenticated;
 alter table beta_feedback add column if not exists website_interest text;
 alter table beta_feedback add column if not exists website_needs text[];
 alter table beta_feedback add column if not exists website_comment text;
+
+-- ===== Website PDF choice =====
+alter table studio_documents add column if not exists show_on_site boolean not null default false;
+
+-- ===== Bride reviews =====
+-- Bride reviews: request one after the wedding, approve it, show it on the website.
+-- Run once in Supabase > SQL Editor (run AFTER website-setup.sql and website-update-guides.sql).
+
+create table if not exists client_reviews (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  booking_id uuid not null references bookings(id) on delete cascade,
+  token uuid not null unique default gen_random_uuid(),
+  status text not null default 'requested' check (status in ('requested', 'submitted')),
+  requested_at timestamptz not null default now(),
+  submitted_at timestamptz,
+  rating int check (rating between 1 and 5),
+  review_text text,
+  reviewer_name text,
+  ok_to_share boolean not null default false,
+  show_on_site boolean not null default false,
+  unique (booking_id)
+);
+alter table client_reviews enable row level security;
+
+drop policy if exists "Studios manage their own reviews" on client_reviews;
+create policy "Studios manage their own reviews" on client_reviews
+  for all using (studio_id = auth.uid()) with check (studio_id = auth.uid());
+
+-- What the bride sees when she opens her review link.
+create or replace function get_review_request(p_token uuid)
+returns jsonb
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select jsonb_build_object(
+    'studio_name', coalesce(ss.studio_name, 'Your stylist'),
+    'bride_name', c.bride_name,
+    'status', r.status
+  )
+  from client_reviews r
+  join bookings b on b.id = r.booking_id
+  join clients c on c.id = b.client_id
+  left join studio_settings ss on ss.studio_id = r.studio_id
+  where r.token = p_token;
+$$;
+grant execute on function get_review_request(uuid) to anon, authenticated;
+
+-- The bride submits her review (once per link).
+create or replace function submit_review(p_token uuid, p_rating int, p_text text, p_name text, p_ok boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  n int;
+begin
+  if p_rating is null or p_rating < 1 or p_rating > 5 then
+    return jsonb_build_object('ok', false, 'error', 'Please choose a star rating.');
+  end if;
+  if p_text is null or char_length(trim(p_text)) = 0 or char_length(p_text) > 2000 then
+    return jsonb_build_object('ok', false, 'error', 'Please write a few words (up to 2000 characters).');
+  end if;
+  update client_reviews
+     set status = 'submitted',
+         rating = p_rating,
+         review_text = trim(p_text),
+         reviewer_name = left(trim(coalesce(p_name, '')), 80),
+         ok_to_share = coalesce(p_ok, false),
+         submitted_at = now()
+   where token = p_token and status = 'requested';
+  get diagnostics n = row_count;
+  if n = 0 then
+    return jsonb_build_object('ok', false, 'error', 'This review link has already been used or is not valid.');
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function submit_review(uuid, int, text, text, boolean) to anon, authenticated;
+
+-- Website: now also returns the reviews you approved (and the bride agreed to share).
+create or replace function get_public_site(p_slug text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+stable
+as $$
+declare
+  result jsonb;
+begin
+  select jsonb_build_object(
+    'studio_id', s.studio_id,
+    'studio_name', ss.studio_name,
+    'availability_public', coalesce(ss.availability_public, false),
+    'site', to_jsonb(s) - 'updated_at',
+    'guides', case when s.show_guides then (
+      select coalesce(jsonb_agg(jsonb_build_object('name', d.name, 'file_path', d.file_path) order by d.created_at), '[]'::jsonb)
+        from studio_documents d
+       where d.studio_id = s.studio_id and d.show_on_site
+    ) else '[]'::jsonb end,
+    'reviews', (
+      select coalesce(jsonb_agg(jsonb_build_object('name', r.reviewer_name, 'text', r.review_text, 'rating', r.rating)
+                                order by r.submitted_at desc), '[]'::jsonb)
+        from (
+          select * from client_reviews
+           where studio_id = s.studio_id and status = 'submitted' and show_on_site and ok_to_share
+           order by submitted_at desc
+           limit 6
+        ) r
+    )
+  ) into result
+  from studio_sites s
+  left join studio_settings ss on ss.studio_id = s.studio_id
+  where s.slug = lower(trim(p_slug)) and s.enabled;
+  return result;
+end $$;
+grant execute on function get_public_site(text) to anon, authenticated;
