@@ -57,6 +57,9 @@ export default function FeedbackPage() {
   const [missing, setMissing] = useState("");
   const [priceFair, setPriceFair] = useState("");
   const [priceComment, setPriceComment] = useState("");
+  const [websiteInterest, setWebsiteInterest] = useState("");
+  const [websiteNeeds, setWebsiteNeeds] = useState<string[]>([]);
+  const [websiteComment, setWebsiteComment] = useState("");
   const [bugs, setBugs] = useState("");
   const [okToContact, setOkToContact] = useState(false);
   const [company, setCompany] = useState(""); // honeypot
@@ -77,7 +80,7 @@ export default function FeedbackPage() {
       return;
     }
     setSubmitting(true);
-    const { error: insertError } = await supabase.from("beta_feedback").insert({
+    const base = {
       name: name.trim() || null,
       email: email.trim() || null,
       overall,
@@ -90,7 +93,17 @@ export default function FeedbackPage() {
       price_comment: priceComment.trim() || null,
       bugs: bugs.trim() || null,
       ok_to_contact: okToContact,
+    };
+    let { error: insertError } = await supabase.from("beta_feedback").insert({
+      ...base,
+      website_interest: websiteInterest || null,
+      website_needs: websiteNeeds,
+      website_comment: websiteComment.trim() || null,
     });
+    // If the website columns haven't been added to the database yet, don't lose the feedback.
+    if (insertError && /website_/i.test(insertError.message)) {
+      ({ error: insertError } = await supabase.from("beta_feedback").insert(base));
+    }
     setSubmitting(false);
     if (insertError) {
       console.error("feedback submit failed:", insertError);
@@ -216,6 +229,56 @@ export default function FeedbackPage() {
                 placeholder="Anything on pricing you'd like me to know (optional)"
                 value={priceComment}
                 onChange={(e) => setPriceComment(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm mb-1">
+                Vayled can now give you a simple website: your story, services, photos, inquiry form, and open dates on
+                one page. Would you use it?
+              </label>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {["Yes", "Maybe", "No"].map((o) => (
+                  <button
+                    key={o}
+                    type="button"
+                    onClick={() => setWebsiteInterest(websiteInterest === o ? "" : o)}
+                    aria-pressed={websiteInterest === o}
+                    className={`rounded-full px-5 py-2 text-xs uppercase tracking-widest-lg border transition-colors ${
+                      websiteInterest === o
+                        ? "bg-charcoal text-ivory border-charcoal"
+                        : "border-charcoal/25 text-charcoal hover:bg-charcoal/5"
+                    }`}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm mt-4 mb-2">What would you want from it? (Pick any)</p>
+              <div className="space-y-1.5">
+                {[
+                  "A simple Vayled page is enough for me",
+                  "I'd want my own web address (like yourname.com)",
+                  "I'd want more design choices and customization",
+                  "I already have a website and would keep it",
+                ].map((o) => (
+                  <label key={o} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={websiteNeeds.includes(o)}
+                      onChange={(e) =>
+                        setWebsiteNeeds((p) => (e.target.checked ? [...p, o] : p.filter((x) => x !== o)))
+                      }
+                    />
+                    {o}
+                  </label>
+                ))}
+              </div>
+              <input
+                className={`${inputCls} mt-3`}
+                placeholder="Anything else you'd want on a website (optional)"
+                value={websiteComment}
+                onChange={(e) => setWebsiteComment(e.target.value)}
               />
             </div>
 

@@ -2008,3 +2008,80 @@ create policy "Stylists manage their own mileage" on stylist_mileage_trips
   for all
   using (stylist_id = current_stylist_id(studio_id))
   with check (stylist_id = current_stylist_id(studio_id));
+
+-- ===== Studio mini-website =====
+-- Studio mini-website (vayled.com/s/your-name) + extra website questions on the
+-- beta feedback form. Run once in Supabase > SQL Editor.
+
+-- Public bucket for website photos.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('site-images', 'site-images', true, 5242880, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = true, file_size_limit = 5242880, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+drop policy if exists "Studios manage their own site images" on storage.objects;
+create policy "Studios manage their own site images" on storage.objects
+  for all
+  using (bucket_id = 'site-images' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'site-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create table if not exists studio_sites (
+  studio_id uuid primary key references auth.users(id) on delete cascade,
+  slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) between 3 and 40),
+  enabled boolean not null default false,
+  theme text not null default 'classic',
+  hero_heading text,
+  hero_sub text,
+  hero_image text,
+  about_text text,
+  about_image text,
+  services jsonb not null default '[]',
+  gallery jsonb not null default '[]',
+  testimonials jsonb not null default '[]',
+  instagram text,
+  email text,
+  phone text,
+  location text,
+  show_availability boolean not null default true,
+  show_guides boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table studio_sites enable row level security;
+
+drop policy if exists "Studios manage their own site" on studio_sites;
+create policy "Studios manage their own site" on studio_sites
+  for all using (studio_id = auth.uid()) with check (studio_id = auth.uid());
+
+-- Public read of a PUBLISHED site by its address, plus the few extras it shows.
+create or replace function get_public_site(p_slug text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+stable
+as $$
+declare
+  result jsonb;
+begin
+  select jsonb_build_object(
+    'studio_id', s.studio_id,
+    'studio_name', ss.studio_name,
+    'availability_public', coalesce(ss.availability_public, false),
+    'site', to_jsonb(s) - 'updated_at',
+    'guides', case when s.show_guides then (
+      select coalesce(jsonb_agg(jsonb_build_object('name', d.name, 'file_path', d.file_path) order by d.created_at), '[]'::jsonb)
+        from studio_documents d
+       where d.studio_id = s.studio_id and d.show_on_inquiry
+    ) else '[]'::jsonb end
+  ) into result
+  from studio_sites s
+  left join studio_settings ss on ss.studio_id = s.studio_id
+  where s.slug = lower(trim(p_slug)) and s.enabled;
+  return result;
+end $$;
+grant execute on function get_public_site(text) to anon, authenticated;
+
+-- Beta feedback: website interest.
+alter table beta_feedback add column if not exists website_interest text;
+alter table beta_feedback add column if not exists website_needs text[];
+alter table beta_feedback add column if not exists website_comment text;
