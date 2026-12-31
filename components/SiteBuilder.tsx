@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { StudioDocument } from "@/lib/documents";
 import {
   StudioSite,
   SiteService,
@@ -58,6 +59,16 @@ export default function SiteBuilder() {
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [docs, setDocs] = useState<StudioDocument[]>([]);
+
+  async function toggleDoc(id: string, on: boolean) {
+    setDocs((ds) => ds.map((d) => (d.id === id ? { ...d, show_on_site: on } : d)));
+    const { error } = await supabase.from("studio_documents").update({ show_on_site: on }).eq("id", id);
+    if (error) {
+      setDocs((ds) => ds.map((d) => (d.id === id ? { ...d, show_on_site: !on } : d)));
+      setMsg({ kind: "error", text: "Couldn't update that PDF. Run website-update-guides.sql in Supabase, then try again." });
+    }
+  }
   const heroRef = useRef<HTMLInputElement>(null);
   const aboutRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -68,6 +79,8 @@ export default function SiteBuilder() {
       const uid = u.user?.id ?? null;
       setStudioId(uid);
       if (!uid) return;
+      const { data: docRows } = await supabase.from("studio_documents").select("*").order("created_at");
+      setDocs((docRows as StudioDocument[]) ?? []);
       const { data } = await supabase.from("studio_sites").select("*").eq("studio_id", uid).maybeSingle();
       if (data) {
         setSite({ ...EMPTY, ...(data as StudioSite) });
@@ -380,8 +393,36 @@ export default function SiteBuilder() {
         </label>
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" checked={site.show_guides} onChange={(e) => set("show_guides", e.target.checked)} />
-          Show your PDF guides
+          Show PDF guides on my website
         </label>
+        {site.show_guides && (
+          <div className="ml-7 space-y-1.5">
+            {docs.length === 0 ? (
+              <p className="text-sm text-charcoal/60">
+                You haven&apos;t uploaded any PDFs yet.{" "}
+                <a href="/inquiry-settings?tab=inquiry" className="underline underline-offset-4">
+                  Upload one in Settings
+                </a>
+                .
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-charcoal/50">Pick which PDFs appear on your site:</p>
+                {docs.map((d) => (
+                  <label key={d.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={!!d.show_on_site}
+                      onChange={(e) => toggleDoc(d.id, e.target.checked)}
+                    />
+                    {d.name}
+                  </label>
+                ))}
+                <p className="text-xs text-charcoal/50">These choices save right away.</p>
+              </>
+            )}
+          </div>
+        )}
       </Card>
 
       <div className="flex items-center gap-3 sticky bottom-4">

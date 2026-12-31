@@ -115,6 +115,14 @@ export default function DocumentsManager() {
                 />
                 Show on inquiry form
               </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!d.show_on_site}
+                  onChange={(e) => patch(d.id, { show_on_site: e.target.checked })}
+                />
+                Show on website
+              </label>
               <a
                 href={documentUrl(d.file_path)}
                 target="_blank"

@@ -9,6 +9,7 @@ export type StudioDocument = {
   file_path: string;
   size_bytes: number | null;
   show_on_inquiry: boolean;
+  show_on_site?: boolean;
   created_at: string;
 };
 

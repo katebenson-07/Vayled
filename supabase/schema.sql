@@ -2052,6 +2052,8 @@ drop policy if exists "Studios manage their own site" on studio_sites;
 create policy "Studios manage their own site" on studio_sites
   for all using (studio_id = auth.uid()) with check (studio_id = auth.uid());
 
+alter table studio_documents add column if not exists show_on_site boolean not null default false;
+
 -- Public read of a PUBLISHED site by its address, plus the few extras it shows.
 create or replace function get_public_site(p_slug text)
 returns jsonb
@@ -2071,7 +2073,7 @@ begin
     'guides', case when s.show_guides then (
       select coalesce(jsonb_agg(jsonb_build_object('name', d.name, 'file_path', d.file_path) order by d.created_at), '[]'::jsonb)
         from studio_documents d
-       where d.studio_id = s.studio_id and d.show_on_inquiry
+       where d.studio_id = s.studio_id and d.show_on_site
     ) else '[]'::jsonb end
   ) into result
   from studio_sites s
