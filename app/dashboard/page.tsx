@@ -452,8 +452,6 @@ function DashboardContent() {
         </div>
       </div>
 
-      <BusinessMetrics />
-
       {reminders.length > 0 && (
         <section className="bg-white border border-charcoal/10 rounded-xl p-6">
           <h2 className="text-xs uppercase tracking-widest-lg text-charcoal/50 mb-4">Reminders</h2>
@@ -488,6 +486,8 @@ function DashboardContent() {
           </div>
         </section>
       )}
+
+      <BusinessMetrics />
 
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
         <section className="bg-beige border border-charcoal/10 rounded-xl p-6">
