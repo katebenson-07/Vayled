@@ -9,6 +9,8 @@ import NavIcon from "./NavIcon";
 
 const ITEMS = [
   { href: "/team", label: "My schedule" },
+  { href: "/team/earnings", label: "My earnings" },
+  { href: "/team/expenses", label: "Expenses & mileage" },
   { href: "/team/time-off", label: "Time off" },
 ] as const;
 

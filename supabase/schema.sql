@@ -1961,3 +1961,50 @@ alter table stylist_tax_docs enable row level security;
 drop policy if exists "Studios manage their own tax docs" on stylist_tax_docs;
 create policy "Studios manage their own tax docs" on stylist_tax_docs
   for all using (studio_id = auth.uid()) with check (studio_id = auth.uid());
+
+-- ===== Stylist earnings / expenses / mileage =====
+-- Stylist-side expenses and mileage (private to each stylist).
+-- Run once in Supabase > SQL Editor.
+-- Stylists already see their own pay % and job assignments through existing
+-- policies, so the new Earnings page needs nothing else.
+
+create table if not exists stylist_expenses (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  stylist_id uuid not null references stylists(id) on delete cascade,
+  expense_date date not null default current_date,
+  category text not null default 'Other',
+  amount numeric not null default 0,
+  vendor text,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists stylist_mileage_trips (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid not null references auth.users(id) on delete cascade,
+  stylist_id uuid not null references stylists(id) on delete cascade,
+  trip_date date not null default current_date,
+  client_name text,
+  from_location text,
+  to_location text,
+  miles numeric not null default 0,
+  created_at timestamptz not null default now()
+);
+
+alter table stylist_expenses enable row level security;
+alter table stylist_mileage_trips enable row level security;
+
+-- Only the stylist who logged them can see or change them. (The studio owner
+-- can't read these; they're the stylist's own tax records.)
+drop policy if exists "Stylists manage their own expenses" on stylist_expenses;
+create policy "Stylists manage their own expenses" on stylist_expenses
+  for all
+  using (stylist_id = current_stylist_id(studio_id))
+  with check (stylist_id = current_stylist_id(studio_id));
+
+drop policy if exists "Stylists manage their own mileage" on stylist_mileage_trips;
+create policy "Stylists manage their own mileage" on stylist_mileage_trips
+  for all
+  using (stylist_id = current_stylist_id(studio_id))
+  with check (stylist_id = current_stylist_id(studio_id));
