@@ -5,6 +5,7 @@ import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import Logo from "@/components/Logo";
 import WelcomeGuide from "@/components/WelcomeGuide";
+import BusinessMetrics from "@/components/BusinessMetrics";
 import { supabase } from "@/lib/supabaseClient";
 import { Booking, Client, Payment, PartyMember, TrialSession, EmailTemplate, SentEmail } from "@/lib/types";
 import { fetchInboxItems, InboxItem } from "@/lib/inbox";
@@ -450,6 +451,8 @@ function DashboardContent() {
           </p>
         </div>
       </div>
+
+      <BusinessMetrics />
 
       {reminders.length > 0 && (
         <section className="bg-white border border-charcoal/10 rounded-xl p-6">
