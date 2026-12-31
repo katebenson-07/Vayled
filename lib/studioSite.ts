@@ -22,7 +22,7 @@ export type StudioSite = {
   show_guides: boolean;
 };
 
-export type ThemeKey = "classic" | "modern" | "soft";
+export type ThemeKey = "classic" | "modern" | "soft" | "sage" | "navy";
 
 export const THEMES: Record<
   ThemeKey,
@@ -55,6 +55,26 @@ export const THEMES: Record<
     text: "#3a2b2b",
     muted: "#85726c",
     accent: "#8b4f52",
+    onAccent: "#FFFFFF",
+    font: "Georgia, 'Times New Roman', serif",
+  },
+  sage: {
+    label: "Sage",
+    bg: "#F7F8F4",
+    alt: "#E3E8DF",
+    text: "#1F2A24",
+    muted: "#66746b",
+    accent: "#3F5B4B",
+    onAccent: "#FFFFFF",
+    font: "Georgia, 'Times New Roman', serif",
+  },
+  navy: {
+    label: "Navy",
+    bg: "#F7F9FC",
+    alt: "#E2E8F0",
+    text: "#14213D",
+    muted: "#5c6b85",
+    accent: "#1F3A5F",
     onAccent: "#FFFFFF",
     font: "Georgia, 'Times New Roman', serif",
   },
