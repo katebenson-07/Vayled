@@ -8,11 +8,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ivory: "#F8F9FA",
-        charcoal: "#1C1B1B",
-        wine: "#4D0E12",
-        gold: "#4D0E12",
-        beige: "#E8DFD8",
+        // Driven by CSS variables so the app's color scheme can be switched
+        // (see the theme blocks in app/globals.css). Opacity classes still work.
+        ivory: "rgb(var(--c-ivory) / <alpha-value>)",
+        charcoal: "rgb(var(--c-charcoal) / <alpha-value>)",
+        wine: "rgb(var(--c-wine) / <alpha-value>)",
+        gold: "rgb(var(--c-gold) / <alpha-value>)",
+        beige: "rgb(var(--c-beige) / <alpha-value>)",
       },
       // Squarer, quieter corners: hairline-bordered cards instead of soft pills.
       // Pills (rounded-full) are left alone on purpose.

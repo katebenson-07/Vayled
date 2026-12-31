@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Montserrat, Mrs_Saint_Delafield } from "next/font/google";
 import "./globals.css";
 import NativeBridge from "@/components/NativeBridge";
+import ThemeBoot from "@/components/ThemeBoot";
 
 // One typeface for everything, in the spirit of The Row: Hanken Grotesk (a
 // free lookalike for their paid Basic Commercial). Light weights for titles,
@@ -57,9 +58,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${hanken.variable} ${montserrat.variable} ${signature.variable}`}>
+    <html lang="en" className={`${hanken.variable} ${montserrat.variable} ${signature.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Applies the saved color scheme before the page paints, so there's no flash. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('vayled_theme');if(t&&/^[a-z]+$/.test(t))document.documentElement.setAttribute('data-theme',t)}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         {children}
+        <ThemeBoot />
         <NativeBridge />
       </body>
     </html>
