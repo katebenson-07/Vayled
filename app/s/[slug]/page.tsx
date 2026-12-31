@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { THEMES, StudioSite, cleanInstagram, guideUrl, siteImageUrl } from "@/lib/studioSite";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
 type PublicSite = {
   studio_id: string;

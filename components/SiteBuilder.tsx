@@ -57,6 +57,7 @@ export default function SiteBuilder() {
   const [uploading, setUploading] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const heroRef = useRef<HTMLInputElement>(null);
   const aboutRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -157,7 +158,11 @@ export default function SiteBuilder() {
       show_guides: site.show_guides,
       updated_at: new Date().toISOString(),
     };
-    const { error } = await supabase.from("studio_sites").upsert(row, { onConflict: "studio_id" });
+    const { data: saved, error } = await supabase
+      .from("studio_sites")
+      .upsert(row, { onConflict: "studio_id" })
+      .select("*")
+      .maybeSingle();
     setSaving(false);
     if (error) {
       const taken = /duplicate|unique/i.test(error.message);
@@ -171,8 +176,17 @@ export default function SiteBuilder() {
       });
       return;
     }
-    setSite((s) => ({ ...s, slug }));
-    setMsg({ kind: "ok", text: site.enabled ? "Saved. Your site is live." : "Saved. Turn on Published to make it live." });
+    if (!saved) {
+      setMsg({
+        kind: "error",
+        text: "The save didn't go through (nothing came back from the database). Please send Kate a screenshot of this.",
+      });
+      return;
+    }
+    // Show exactly what the database now holds, so the page can't drift from what's live.
+    setSite({ ...EMPTY, ...(saved as StudioSite) });
+    setSavedAt(new Date());
+    setMsg({ kind: "ok", text: saved.enabled ? "Saved. Your site is live." : "Saved. Turn on Published to make it live." });
   }
 
   async function copy() {
@@ -233,7 +247,12 @@ export default function SiteBuilder() {
         </div>
         {site.enabled && site.slug && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <a href={`/s/${site.slug}`} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            <a
+              href={`/s/${site.slug}?v=${savedAt ? savedAt.getTime() : Date.now()}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
               View your site
             </a>
             <button type="button" onClick={copy} className="text-charcoal/60 hover:text-charcoal">
@@ -375,6 +394,9 @@ export default function SiteBuilder() {
           {saving ? "Saving..." : "Save website"}
         </button>
         {msg && <span className={`text-sm ${msg.kind === "ok" ? "text-gold" : "text-red-700"}`}>{msg.text}</span>}
+        {!msg && savedAt && (
+          <span className="text-xs text-charcoal/50">Last saved {savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+        )}
       </div>
     </div>
   );
